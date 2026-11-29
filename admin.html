@@ -661,31 +661,32 @@
             </section>
 
 
-            <!-- MULTIPLE (PROVA) - storico separato, solo admin -->
+            <!-- MULTIPLE DEL GIORNO (automatiche) - solo admin -->
             <section id="mp-section" class="bg-gradient-to-r from-slate-900 via-slate-900 to-fuchsia-950/20 border border-fuchsia-500/30 rounded-2xl p-3.5 sm:p-5 shadow-xl space-y-3">
                 <div class="flex items-center justify-between gap-2 cursor-pointer" onclick="document.getElementById('mp-body').classList.toggle('hidden')">
                     <div>
-                        <h2 class="text-xs sm:text-sm font-bold text-white">🎰 Multiple a quota alta (PROVA)</h2>
-                        <p class="text-[10px] text-slate-400">Storico separato, visibile solo a te. Tocca per aprire o chiudere.</p>
+                        <h2 class="text-xs sm:text-sm font-bold text-white">🎰 Multiple del giorno</h2>
+                        <p class="text-[10px] text-slate-400">2 multiple automatiche ogni giorno alle 10:30 · visibili solo a te · tocca per aprire o chiudere</p>
                     </div>
                     <span id="mp-badge" class="text-[10px] font-mono text-fuchsia-300 shrink-0">-</span>
                 </div>
-                <div id="mp-body" class="hidden space-y-3">
+                <div id="mp-body" class="space-y-3">
                     <div id="mp-msg" class="text-[11px] text-amber-300"></div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="mpMakeNow()" class="flex-1 px-3 py-2 rounded-lg bg-fuchsia-500 text-slate-950 text-xs font-extrabold">➕ Crea ora le multiple di oggi</button>
+                        <button type="button" onclick="mpSyncNow()" class="px-3 py-2 rounded-lg border border-slate-600 text-slate-200 text-xs font-bold">🔄 Aggiorna</button>
+                    </div>
+
+                    <div class="text-[11px] text-slate-400 font-bold">📅 Oggi</div>
+                    <div id="mp-today" class="space-y-2"></div>
+
+                    <div class="pt-1 text-[11px] text-slate-400 font-bold">📊 Risultati</div>
+                    <div class="flex gap-1 overflow-x-auto text-[10px]" id="mp-filters"></div>
                     <div id="mp-kpi" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono"></div>
                     <div id="mp-legstats" class="text-[10px] text-slate-400"></div>
 
-                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
-                        <div class="text-[11px] font-bold text-white">➕ Incolla la multipla (stesso formato dei pronostici)</div>
-                        <textarea id="mp-paste" rows="4" placeholder="DATA | PARTITA 1 / PARTITA 2 | ESITO 1 / ESITO 2 | QUOTA | FORNITORE | CAMPIONATO 1 / CAMPIONATO 2&#10;Una multipla per riga." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-[11px] text-slate-200 font-mono"></textarea>
-                        <div class="flex items-center gap-2">
-                            <label class="text-[10px] text-slate-500 uppercase shrink-0">Stake (unità)</label>
-                            <input id="mp-stake" type="number" step="0.1" min="0.1" value="1" class="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
-                            <button type="button" onclick="mpSavePaste()" class="flex-1 px-3 py-2 rounded-lg bg-fuchsia-500 text-slate-950 text-xs font-extrabold">Leggi e salva</button>
-                        </div>
-                    </div>
-
-                    <div class="flex gap-1 overflow-x-auto text-[10px]" id="mp-filters"></div>
+                    <div class="pt-1 text-[11px] text-slate-400 font-bold">📚 Storico per giorno (tocca un giorno per aprirlo)</div>
+                    <div class="flex gap-1 overflow-x-auto text-[10px]" id="mp-esito"></div>
                     <div id="mp-list" class="space-y-2"></div>
                 </div>
             </section>
@@ -4054,83 +4055,26 @@
             }
         });
     </script>
-    <!-- MULTIPLE (PROVA): codice autonomo, non modifica nulla del resto del pannello -->
+    <!-- MULTIPLE DEL GIORNO (automatiche): codice autonomo, non modifica nulla del resto del pannello -->
     <script>
     (function () {
         const $ = (id) => document.getElementById(id);
         const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        const TIERS = [['all', 'Tutte'], ['≤4', 'Fino a 4'], ['4–10', '4–10'], ['10–30', '10–30'], ['30+', 'Oltre 30']];
         const ICON = { WON: '✅', LOST: '❌', VOID: '➖', PENDING: '⏳' };
-        let rows = [], filter = 'all', pfilter = 'all', provsNow = [], histOpen = '', histShown = 10;
+        const PERIODS = [['all', 'Tutto'], ['30', 'Ultimi 30 gg'], ['7', 'Ultimi 7 gg']];
+        const ORIGINS = [['all', 'Tutte'], ['auto', '🤖 Automatiche'], ['man', '✍️ Manuali (vecchie)']];
+        const ESITI = [['all', 'Tutti'], ['WON', '✅ Vinte'], ['LOST', '❌ Perse'], ['PENDING', '⏳ In corso']];
+        let rows = [], period = 'all', origin = 'all', esito = 'all', openDays = {}, daysShown = 10;
 
-        const isNum = (x) => /^\d+([.,]\d+)?$/.test(String(x || '').trim());
-        const num = (x) => parseFloat(String(x).replace(',', '.'));
-        const splitSlash = (s) => String(s || '').split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
-        const tierOf = (o) => (o <= 4 ? '≤4' : (o <= 10 ? '4–10' : (o <= 30 ? '10–30' : '30+')));
-        const dt = (d) => d.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const dayKey = (d) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });   // YYYY-MM-DD, ora italiana
+        const rowDay = (r) => (r.auto && r.auto_date ? String(r.auto_date).slice(0, 10) : dayKey(r.created_at));
+        const todayKey = () => dayKey(new Date());
+        const dayLabel = (k) => new Date(k + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+        const hhmm = (d) => new Date(d).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
+        const f = (v, d, suf) => (v == null || isNaN(v) ? '-' : Number(v).toFixed(d) + (suf || ''));
+        const sgn = (v) => (v > 0 ? '+' : '') + Number(v).toFixed(2) + 'u';
 
-        function parseWhen(t) {
-            let m = String(t).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
-            if (m) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-            m = String(t).match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?[ ,]+(\d{1,2})[:.](\d{2})/);
-            if (m) {
-                const y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear();
-                return new Date(y, +m[2] - 1, +m[1], +m[4], +m[5]);
-            }
-            return null;
-        }
-
-        // DATA | P1 / P2 | E1 / E2 | QUOTA | FORNITORE | C1 / C2 [| Q1 / Q2 facoltativo: quote delle singole selezioni]
-        function parseLine(line) {
-            const p = line.split('|').map((x) => x.trim());
-            if (p.length < 4) return { err: 'servono almeno 4 campi: DATA | PARTITE | ESITI | QUOTA' };
-            const matches = splitSlash(p[1]), picks = splitSlash(p[2]);
-            if (matches.length < 2) return { err: 'una sola partita: e\' una singola, non una multipla' };
-            if (matches.length !== picks.length) return { err: `${matches.length} partite ma ${picks.length} esiti` };
-            if (!isNum(p[3]) || num(p[3]) <= 1) return { err: 'quota totale non valida' };
-            const total = num(p[3]);
-            let leagues = splitSlash(p[5]);
-            if (leagues.length && leagues.length !== matches.length) leagues = [];
-            let odds = splitSlash(p[6]).map(num);
-            if (odds.length !== matches.length || odds.some((o) => !(o > 1))) odds = [];
-            const whens = splitSlash(p[0]).map(parseWhen).filter(Boolean);
-            const ko = whens.length ? new Date(Math.min(...whens.map((d) => d.getTime()))) : null;
-            let warn = '';
-            if (odds.length) {
-                const prod = odds.reduce((a, o) => a * o, 1);
-                if (Math.abs(prod - total) / total > 0.03) warn = `il prodotto delle quote singole (${prod.toFixed(2)}) non torna con ${total}`;
-            }
-            return {
-                provider: p[4] || '', total, ko, warn,
-                legs: matches.map((m, i) => ({ match: m, pick: picks[i], league: leagues[i] || '', ...(odds.length ? { odd: odds[i] } : {}), status: 'PENDING' })),
-            };
-        }
-
-        // stato e profitto: eff = quota ricalcolata quando una selezione e' annullata e non si conoscono le quote singole
-        function calc(r) {
-            const legs = r.legs, stake = Number(r.stake), total = Number(r.total_odd);
-            if (legs.some((l) => l.status === 'LOST')) return { status: 'LOST', profit: -stake };
-            const live = legs.filter((l) => l.status !== 'VOID');
-            if (!live.length) return { status: 'VOID', profit: 0 };
-            if (legs.some((l) => !l.status || l.status === 'PENDING')) return { status: 'PENDING', profit: 0 };
-            const hasVoid = live.length < legs.length;
-            let odd = total;
-            if (hasVoid) odd = live.every((l) => l.odd > 1) ? live.reduce((a, l) => a * l.odd, 1) : Number(r.eff_odd || total);
-            return { status: 'WON', profit: Math.round(stake * (odd - 1) * 100) / 100 };
-        }
-
-        function setMsg(t) { const m = $('mp-msg'); if (m) m.textContent = t || ''; }
-
-        async function load() {
-            if (!window.sb) return false;
-            const { data, error } = await window.sb.from('multiples').select('*').order('created_at', { ascending: false });
-            if (error) {
-                setMsg(/relation|does not exist|schema cache/i.test(error.message || '')
-                    ? 'Tabella non trovata: esegui 06_multiples.sql nel SQL Editor di Supabase.' : 'Errore di caricamento: ' + error.message);
-                return false;
-            }
-            setMsg(''); rows = data || []; render(); return true;
-        }
+        function setMsg(t, ok) { const m = $('mp-msg'); if (m) { m.textContent = t || ''; m.className = 'text-[11px] ' + (ok ? 'text-emerald-300' : 'text-amber-300'); } }
 
         function stats(list) {
             const closed = list.filter((r) => r.status === 'WON' || r.status === 'LOST');
@@ -4145,146 +4089,122 @@
                      need: avgOdd ? 100 / avgOdd : null, avgOdd, lw, ll };
         }
 
-        // Fornitore = campo FORNITORE della stringa (salvato in name). Raggruppo senza badare a maiuscole e spazi.
-        const provKey = (r) => String(r.name || '').trim().toLowerCase();
-        const provLabel = (r) => String(r.name || '').trim() || 'Senza fornitore';
-
-        function ensureBox(id, beforeId) {
-            let el = $(id);
-            if (!el) {
-                el = document.createElement('div'); el.id = id;
-                $(beforeId).parentNode.insertBefore(el, $(beforeId));
-            }
-            return el;
+        function card(r) {
+            const ko = r.kickoff_at ? hhmm(r.kickoff_at) : null;
+            const legs = (r.legs || []).map((l) => `<div class="flex items-start gap-2 py-1 border-t border-slate-800/70">
+                <span class="text-sm leading-5">${ICON[l.status] || ICON.PENDING}</span>
+                <div class="min-w-0"><div class="text-[11px] text-white">${esc(l.match)}</div>
+                <div class="text-[10px] text-slate-400">${esc(l.pick)}${l.odd ? ' @ ' + Number(l.odd).toFixed(2) : ''}${l.provider ? ' · ' + esc(l.provider) : ''}${l.league ? ' · ' + esc(l.league) : ''}</div></div>
+            </div>`).join('');
+            const col = r.status === 'WON' ? 'text-emerald-400' : (r.status === 'LOST' ? 'text-rose-400' : 'text-slate-300');
+            const tag = r.auto ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 mr-1">🤖 AUTO</span>'
+                               : '<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-300 border border-slate-500/40 mr-1">✍️ MANUALE</span>';
+            const nm = String(r.name || 'Multipla').replace(/^Auto · /, '');
+            return `<div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0"><div class="text-xs font-bold text-white">${tag}${esc(nm)} <span class="text-fuchsia-300 font-mono">@ ${Number(r.total_odd).toFixed(2)}</span></div>
+                    <div class="text-[10px] text-slate-500">${(r.legs || []).length} selezioni · stake ${Number(r.stake)}u${ko ? ' · primo match ' + ko : ''}</div></div>
+                    <div class="text-right shrink-0 font-mono"><div class="text-xs font-bold ${col}">${ICON[r.status]} ${r.status === 'PENDING' ? 'IN CORSO' : r.status}</div><div class="text-[10px] ${col}">${sgn(r.profit)}</div></div>
+                </div>
+                <div class="mt-1.5">${legs}</div>
+                <div class="text-right mt-2"><button type="button" onclick="mpDelete('${r.id}')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg border border-rose-500/50 text-rose-300 bg-rose-500/10">🗑 Elimina</button></div>
+            </div>`;
         }
 
         function render() {
-            const tierList = filter === 'all' ? rows : rows.filter((r) => r.tier === filter);
-            const provs = [];
-            tierList.forEach((r) => { if (!provs.some((p) => p.k === provKey(r))) provs.push({ k: provKey(r), l: provLabel(r) }); });
-            if (pfilter !== 'all' && !provs.some((p) => p.k === pfilter)) pfilter = 'all';
-            const list = pfilter === 'all' ? tierList : tierList.filter((r) => provKey(r) === pfilter);
-            const s = stats(list);
-            const f = (v, d, suf) => (v == null ? '-' : v.toFixed(d) + (suf || ''));
-            $('mp-badge').textContent = s.n + ' multiple · ' + s.closed + ' chiuse';
+            const tk = todayKey();
+            const inPeriod = (r) => {
+                if (period === 'all') return true;
+                const lim = new Date(); lim.setDate(lim.getDate() - Number(period));
+                return rowDay(r) >= dayKey(lim);
+            };
+            const byOrigin = (r) => origin === 'all' || (origin === 'auto' ? !!r.auto : !r.auto);
+            const base = rows.filter((r) => inPeriod(r) && byOrigin(r));
+            const s = stats(base);
+
+            // Oggi
+            const today = rows.filter((r) => rowDay(r) === tk);
+            const tdy = $('mp-today');
+            tdy.innerHTML = today.length ? today.sort((a, b) => String(a.name).localeCompare(String(b.name))).map(card).join('')
+                : '<p class="text-[11px] text-slate-500">Nessuna multipla per oggi. Si creano da sole alle 10:30; puoi crearle ora col tasto sopra.</p>';
+            $('mp-badge').textContent = 'oggi ' + today.length + ' · ' + s.closed + ' chiuse';
+
+            // Risultati
+            $('mp-filters').innerHTML = PERIODS.map(([k, l]) =>
+                `<button type="button" onclick="mpPeriod('${k}')" class="px-2.5 py-1 rounded-lg border ${period === k ? 'bg-fuchsia-500 text-slate-950 border-fuchsia-500 font-bold' : 'border-slate-700 text-slate-300'} shrink-0">${l}</button>`).join('') +
+                ORIGINS.map(([k, l]) =>
+                `<button type="button" onclick="mpOrigin('${k}')" class="px-2.5 py-1 rounded-lg border ${origin === k ? 'bg-amber-400 text-slate-950 border-amber-400 font-bold' : 'border-slate-700 text-slate-300'} shrink-0">${l}</button>`).join('');
             $('mp-kpi').innerHTML = [
                 ['Chiuse', s.closed + ' (' + s.won + ' vinte)'], ['In corso', s.pending], ['Profitto', f(s.profit, 2, 'u')], ['ROI', f(s.roi, 1, '%')],
                 ['Hit rate', f(s.hit, 1, '%')], ['Serve almeno', f(s.need, 1, '%')], ['Quota media', f(s.avgOdd || null, 2)], ['Puntato', f(s.staked, 1, 'u')],
             ].map(([k, v]) => `<div class="bg-slate-950/80 p-2 rounded-xl border border-slate-800"><span class="text-[9px] text-slate-500 uppercase block font-sans">${k}</span><span class="font-bold text-white">${v}</span></div>`).join('');
             const lg = s.lw + s.ll;
-            $('mp-legstats').textContent = lg ? `Singole selezioni: ${s.lw} vinte su ${lg} (${(100 * s.lw / lg).toFixed(1)}%). ` +
-                (s.closed < 100 ? 'Con meno di 100 multiple chiuse il risultato dice poco: il caso pesa moltissimo.' : '') : '';
-            $('mp-filters').innerHTML = TIERS.map(([k, l]) =>
-                `<button type="button" onclick="mpFilter('${k}')" class="px-2.5 py-1 rounded-lg border ${filter === k ? 'bg-fuchsia-500 text-slate-950 border-fuchsia-500 font-bold' : 'border-slate-700 text-slate-300'} shrink-0">${l}</button>`).join('');
-            // filtro per fornitore (sotto quello per fascia di quota) e confronto fra fornitori
-            provsNow = provs;
-            const chip = (i, k, l) => `<button type="button" onclick="mpProv(${i})" class="px-2.5 py-1 rounded-lg border ${pfilter === k ? 'bg-amber-400 text-slate-950 border-amber-400 font-bold' : 'border-slate-700 text-slate-300'} shrink-0">${esc(l)}</button>`;
-            ensureBox('mp-prov-filters', 'mp-list').className = 'flex gap-1 overflow-x-auto text-[10px]';
-            $('mp-prov-filters').innerHTML = provs.length > 1 || pfilter !== 'all' ? chip(-1, 'all', 'Tutti i fornitori') + provs.map((p, i) => chip(i, p.k, p.l)).join('') : '';
-            const box = ensureBox('mp-provtable', 'mp-prov-filters');
-            if (provs.length > 1) {
-                const fm = (v, d, suf) => (v == null ? '-' : v.toFixed(d) + (suf || ''));
-                box.className = 'overflow-x-auto';
-                box.innerHTML = '<table class="w-full text-[10px] font-mono text-slate-300"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2 font-normal">Fornitore</th><th class="pr-2 font-normal">Multiple</th><th class="pr-2 font-normal">Chiuse</th><th class="pr-2 font-normal">Hit</th><th class="pr-2 font-normal">Quota media</th><th class="pr-2 font-normal">Profitto</th><th class="font-normal">ROI</th></tr></thead><tbody>' +
-                    provs.map((p) => { const t = stats(tierList.filter((r) => provKey(r) === p.k));
-                        return `<tr class="border-t border-slate-800"><td class="py-1 pr-2 text-white">${esc(p.l)}</td><td class="pr-2">${t.n}</td><td class="pr-2">${t.closed} (${t.won}V)</td><td class="pr-2">${fm(t.hit, 0, '%')}</td><td class="pr-2">${fm(t.avgOdd || null, 2)}</td><td class="pr-2 ${t.profit > 0 ? 'text-emerald-400' : (t.profit < 0 ? 'text-rose-400' : '')}">${fm(t.profit, 2, 'u')}</td><td>${fm(t.roi, 0, '%')}</td></tr>`; }).join('') + '</tbody></table>';
-            } else { box.className = ''; box.innerHTML = ''; }
-            // In corso sempre visibili; le chiuse stanno nello storico e si aprono toccando il numero (perse / vinte / void)
-            const open = list.filter((r) => r.status === 'PENDING');
-            const byS = (st) => list.filter((r) => r.status === st);
-            const cnt = { LOST: byS('LOST').length, WON: byS('WON').length, VOID: byS('VOID').length };
-            if (histOpen && !cnt[histOpen]) histOpen = '';
-            const hbtn = (st, label, cls) => `<button type="button" onclick="mpHist('${st}')" class="px-2.5 py-1.5 rounded-lg border ${histOpen === st ? cls + ' font-bold' : 'border-slate-700 text-slate-300'} shrink-0">${label} <span class="font-mono">${cnt[st]}</span></button>`;
+            $('mp-legstats').textContent = (lg ? `Singole selezioni: ${s.lw} vinte su ${lg} (${(100 * s.lw / lg).toFixed(1)}%). ` : '') +
+                (s.closed < 100 ? 'Con meno di 100 multiple chiuse il risultato dice poco: il caso pesa moltissimo.' : '');
+
+            // Storico per giorno (esclusi i giorni di oggi: stanno sopra)
+            $('mp-esito').innerHTML = ESITI.map(([k, l]) =>
+                `<button type="button" onclick="mpEsito('${k}')" class="px-2.5 py-1 rounded-lg border ${esito === k ? 'bg-slate-200 text-slate-950 border-slate-200 font-bold' : 'border-slate-700 text-slate-300'} shrink-0">${l}</button>`).join('');
+            const hist = base.filter((r) => rowDay(r) !== tk && (esito === 'all' || r.status === esito));
+            const days = {};
+            hist.forEach((r) => { (days[rowDay(r)] = days[rowDay(r)] || []).push(r); });
+            const keys = Object.keys(days).sort().reverse();
             let html = '';
-            if (!list.length) html = '<p class="text-[11px] text-slate-500">Nessuna multipla con questi filtri.</p>';
-            else {
-                html += `<div class="text-[11px] text-slate-400 font-bold">⏳ In corso (${open.length})</div>`;
-                html += open.length ? open.map(card).join('') : '<p class="text-[11px] text-slate-500">Nessuna multipla in corso.</p>';
-                html += `<div class="pt-2 text-[11px] text-slate-400 font-bold">📚 Storico (tocca per aprire)</div>
-                    <div class="flex gap-1.5 text-[11px]">${hbtn('LOST', '❌ Perse', 'bg-rose-500/20 text-rose-300 border-rose-400')}${hbtn('WON', '✅ Vinte', 'bg-emerald-500/20 text-emerald-300 border-emerald-400')}${hbtn('VOID', '➖ Void', 'bg-slate-500/20 text-slate-200 border-slate-400')}</div>`;
-                if (histOpen) {
-                    const items = byS(histOpen).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-                    html += items.slice(0, histShown).map(card).join('');
-                    if (items.length > histShown) html += `<button type="button" onclick="mpMore()" class="w-full text-[11px] text-fuchsia-300 border border-slate-700 rounded-lg py-1.5">Mostra altre (${Math.min(10, items.length - histShown)} di ${items.length - histShown})</button>`;
-                }
-            }
+            if (!keys.length) html = '<p class="text-[11px] text-slate-500">Nessuna multipla con questi filtri.</p>';
+            keys.slice(0, daysShown).forEach((k) => {
+                const list = days[k].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+                const profit = list.filter((r) => r.status === 'WON' || r.status === 'LOST').reduce((a, r) => a + Number(r.profit), 0);
+                const col = profit > 0 ? 'text-emerald-400' : (profit < 0 ? 'text-rose-400' : 'text-slate-300');
+                const open = !!openDays[k];
+                html += `<div class="border border-slate-800 rounded-xl overflow-hidden">
+                    <button type="button" onclick="mpDay('${k}')" class="w-full flex items-center justify-between gap-2 px-3 py-2 bg-slate-950/70 text-left">
+                        <span class="text-xs font-bold text-white capitalize">${dayLabel(k)}</span>
+                        <span class="flex items-center gap-2 text-xs font-mono"><span>${list.map((r) => ICON[r.status]).join(' ')}</span><span class="${col} font-bold">${sgn(profit)}</span><span class="text-slate-500">${open ? '▾' : '▸'}</span></span>
+                    </button>
+                    ${open ? '<div class="p-2 space-y-2">' + list.map(card).join('') + '</div>' : ''}
+                </div>`;
+            });
+            if (keys.length > daysShown) html += `<button type="button" onclick="mpMore()" class="w-full text-[11px] text-fuchsia-300 border border-slate-700 rounded-lg py-1.5">Mostra altri giorni (${keys.length - daysShown})</button>`;
             $('mp-list').innerHTML = html;
         }
 
-        function card(r) {
-            const created = new Date(r.created_at);
-            const ko = r.kickoff_at ? new Date(r.kickoff_at) : null;
-            const late = ko && created > ko;
-            const legs = (r.legs || []).map((l, i) => `<div class="flex items-center justify-between gap-1.5 py-1 border-t border-slate-800/70">
-                <div class="min-w-0"><div class="text-[11px] text-white truncate">${esc(l.match)}</div><div class="text-[10px] text-slate-400 truncate">${esc(l.pick)}${l.odd ? ' @ ' + Number(l.odd).toFixed(2) : ''}${l.league ? ' · ' + esc(l.league) : ''}</div></div>
-                <div class="flex gap-1 shrink-0">${['WON', 'LOST', 'VOID', 'PENDING'].map((s) =>
-                    `<button type="button" onclick="mpLeg('${r.id}',${i},'${s}')" class="w-7 h-7 rounded-md border ${l.status === s ? 'border-fuchsia-400 bg-fuchsia-500/20' : 'border-slate-700'} text-[11px]">${ICON[s]}</button>`).join('')}</div>
-            </div>`).join('');
-            const col = r.status === 'WON' ? 'text-emerald-400' : (r.status === 'LOST' ? 'text-rose-400' : 'text-slate-300');
-            return `<div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
-                <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0"><div class="text-xs font-bold text-white truncate">${esc(r.name || 'Multipla')} <span class="text-fuchsia-300 font-mono">@ ${Number(r.total_odd).toFixed(2)}</span></div>
-                    <div class="text-[10px] text-slate-500">Inserita ${dt(created)}${ko ? ' · primo match ' + dt(ko) : ''} · ${(r.legs || []).length} selezioni · stake ${Number(r.stake)}u · fascia ${esc(r.tier)}</div></div>
-                    <div class="text-right shrink-0 font-mono"><div class="text-xs font-bold ${col}">${ICON[r.status]} ${r.status === 'PENDING' ? 'IN CORSO' : r.status}</div><div class="text-[10px] ${col}">${Number(r.profit) > 0 ? '+' : ''}${Number(r.profit).toFixed(2)}u</div></div>
-                </div>
-                ${late ? '<div class="text-[10px] text-amber-300 mt-1">⚠️ Inserita dopo l\'inizio del primo match: non conta come storico pulito.</div>' : ''}
-                <div class="mt-1.5">${legs}</div>
-                ${r.note ? '<div class="text-[10px] text-slate-400 mt-1">📝 ' + esc(r.note) + '</div>' : ''}
-                <div class="text-right mt-1"><button type="button" onclick="mpDelete('${r.id}')" class="text-[10px] text-slate-600">Elimina</button></div>
-            </div>`;
+        async function load() {
+            if (!window.sb) return false;
+            const { data, error } = await window.sb.from('multiples').select('*').order('created_at', { ascending: false });
+            if (error) {
+                setMsg(/relation|does not exist|schema cache/i.test(error.message || '')
+                    ? 'Tabella non trovata: esegui 06_multiples.sql e 14_auto_multiples.sql nel SQL Editor di Supabase.' : 'Errore di caricamento: ' + error.message);
+                return false;
+            }
+            rows = data || []; render(); return true;
         }
 
-        window.mpFilter = function (k) { filter = k; histShown = 10; render(); };
-        window.mpHist = function (st) { histOpen = histOpen === st ? '' : st; histShown = 10; render(); };
-        window.mpMore = function () { histShown += 10; render(); };
-        window.mpProv = function (i) { pfilter = i < 0 || !provsNow[i] ? 'all' : provsNow[i].k; render(); };
+        async function rpc(name) {
+            if (!window.sb) { setMsg('Accesso non pronto: ricarica la pagina.'); return null; }
+            const { data, error } = await window.sb.rpc(name);
+            if (error) {
+                setMsg(/function|schema cache|does not exist/i.test(error.message || '')
+                    ? 'Funzione non trovata: esegui 14_auto_multiples.sql nel SQL Editor di Supabase.' : 'Errore: ' + error.message);
+                return null;
+            }
+            return data;
+        }
 
-        window.mpSavePaste = async function () {
-            if (!window.sb) { setMsg('Accesso non pronto: ricarica la pagina.'); return; }
-            const lines = $('mp-paste').value.split('\n').map((l) => l.trim()).filter(Boolean);
-            if (!lines.length) { setMsg('Incolla prima almeno una riga.'); return; }
-            const stake = parseFloat($('mp-stake').value) || 1;
-            const ok = [], errs = [];
-            lines.forEach((l, i) => { const r = parseLine(l); if (r.err) errs.push(`Riga ${i + 1}: ${r.err}`); else ok.push(r); });
-            if (errs.length) { setMsg(errs.join(' | ')); return; }
-            const now = new Date();
-            const dup = ok.find((r) => rows.some((x) => Number(x.total_odd) === r.total &&
-                (x.legs || []).map((l) => l.match.toLowerCase()).join('/') === r.legs.map((l) => l.match.toLowerCase()).join('/')));
-            if (dup) { setMsg('Questa multipla e\' gia nello storico (stesse partite e stessa quota).'); return; }
-            const summary = ok.map((r) => `• ${r.legs.length} selezioni, quota ${r.total}, ${r.ko ? 'primo match ' + dt(r.ko) : 'orario non indicato'}` +
-                (r.ko && r.ko < now ? '  ⚠️ GIA INIZIATO' : '') + (r.warn ? '  ⚠️ ' + r.warn : '')).join('\n');
-            if (!confirm('Salvare ' + ok.length + ' multipla/e nello storico?\n\n' + summary + '\n\nStake: ' + stake + 'u')) return;
-            const payload = ok.map((r) => ({
-                name: r.provider || null, stake, legs: r.legs, total_odd: Math.round(r.total * 100) / 100, tier: tierOf(r.total),
-                kickoff_at: r.ko ? r.ko.toISOString() : null, note: r.warn || null,
-            }));
-            const { error } = await window.sb.from('multiples').insert(payload);
-            if (error) { setMsg('Errore di salvataggio: ' + error.message); return; }
-            setMsg(''); $('mp-paste').value = '';
+        window.mpMakeNow = async function () {
+            setMsg('Creo le multiple...', true);
+            const r = await rpc('admin_multiples_make');
+            if (!r) return;
+            if (r.ok) setMsg(r.create ? `Create ${r.create} multiple (singole disponibili: ${r.singole_disponibili}).` : 'Le multiple di oggi esistono già. Per rifarle, eliminale e premi di nuovo.', true);
+            else setMsg('Non create: ' + (r.motivo || 'motivo non indicato'));
             await load();
         };
-
-        window.mpLeg = async function (id, idx, status) {
-            const r = rows.find((x) => x.id === id);
-            if (!r) return;
-            const legs = r.legs.map((l, i) => (i === idx ? { ...l, status } : l));
-            let eff = r.eff_odd;
-            const hasVoid = legs.some((l) => l.status === 'VOID');
-            const noOdds = legs.some((l) => !(l.odd > 1));
-            if (status === 'VOID' && noOdds && !legs.some((l) => l.status === 'LOST')) {
-                const v = prompt('Una selezione annullata: quanto diventa la quota totale della multipla? (la leggi dal bookmaker)', '');
-                if (v === null) return;
-                if (!isNum(v) || num(v) <= 1) { setMsg('Quota non valida: esito non cambiato.'); return; }
-                eff = num(v);
-            }
-            if (!hasVoid) eff = null;
-            const c = calc({ ...r, legs, eff_odd: eff });
-            const { error } = await window.sb.from('multiples').update({ legs, status: c.status, profit: c.profit, eff_odd: eff }).eq('id', id);
-            if (error) { setMsg('Errore di aggiornamento: ' + error.message); return; }
-            Object.assign(r, { legs, status: c.status, profit: c.profit, eff_odd: eff });
-            setMsg(''); render();
+        window.mpSyncNow = async function () {
+            setMsg('Aggiorno i risultati...', true);
+            const r = await rpc('admin_multiples_sync');
+            if (r == null) return;
+            setMsg(r > 0 ? `Aggiornate ${r} multiple.` : 'Nessun cambiamento: le singole non hanno nuovi risultati.', true);
+            await load();
         };
-
         window.mpDelete = async function (id) {
             if (!confirm('Eliminare questa multipla dallo storico?')) return;
             const { error } = await window.sb.from('multiples').delete().eq('id', id);
@@ -4292,14 +4212,19 @@
             rows = rows.filter((x) => x.id !== id);
             render();
         };
+        window.mpPeriod = function (k) { period = k; daysShown = 10; render(); };
+        window.mpOrigin = function (k) { origin = k; daysShown = 10; render(); };
+        window.mpEsito = function (k) { esito = k; daysShown = 10; render(); };
+        window.mpDay = function (k) { openDays[k] = !openDays[k]; render(); };
+        window.mpMore = function () { daysShown += 10; render(); };
 
-        window.__mp = { calc, parseLine, tierOf };   // per i test
+        window.__mp = { stats, rowDay, render, setRows: (r) => { rows = r; } };   // per i test
 
         document.addEventListener('DOMContentLoaded', () => {
             let tries = 0;
             const t = setInterval(async () => {
                 tries++;
-                if (window.sb) { clearInterval(t); await load(); } else if (tries > 40) { clearInterval(t); }
+                if (window.sb) { clearInterval(t); await load(); setInterval(load, 300000); } else if (tries > 40) { clearInterval(t); }
             }, 500);
         });
     })();
