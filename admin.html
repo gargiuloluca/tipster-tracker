@@ -3535,6 +3535,19 @@
 
             const leaderboard = Object.values(tipsterStats).sort((a, b) => b.netProfit - a.netProfit);
 
+            // Multiple automatiche: salva i primi 5 fornitori (almeno 5 giocate chiuse) e la mappa dei nomi, cosi' il database
+            // puo' creare le 2 multiple al giorno anche a pannello chiuso. Scrive solo se qualcosa e' cambiato.
+            try {
+                const topNames = leaderboard.filter(t => t.total >= 5).slice(0, 5).map(t => t.name);
+                const nameMap = {};
+                allBets.forEach(b => { const raw = String(b.original_tipster || '').trim().toLowerCase(); if (raw) nameMap[raw] = canonicalizeTipsterName(b.original_tipster); });
+                const sig = JSON.stringify({ top: topNames, map: nameMap });
+                if (topNames.length && window.__amSig !== sig && typeof pushSetting === 'function') {
+                    window.__amSig = sig;
+                    pushSetting('auto_multi_providers', { top: topNames, map: nameMap, at: new Date().toISOString() });
+                }
+            } catch (e) { console.warn('[AtmBet] classifica multiple automatiche non salvata', e); }
+
             leaderboard.forEach((t, index) => {
                 const winRate = t.total > 0 ? ((t.won / t.total) * 100).toFixed(1) : 0;
                 const roi = t.totalStake > 0 ? ((t.netProfit / t.totalStake) * 100).toFixed(1) : 0;
