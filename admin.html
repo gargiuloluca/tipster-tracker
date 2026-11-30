@@ -1053,6 +1053,41 @@
             if (c && localStorage.getItem(SPLIT_FLAG) !== '1') c.classList.remove('hidden');
         });
 
+        // Nome gia esistente per lo stesso fornitore ("Diamonds bet" e "DiamondsBet" = uno solo). Si sceglie, nell'ordine: il nome che e nelle liste
+        // Pure/Full, quello usato piu volte, quello visto per primo. Un nome nuovo ma uguale a uno esistente (senza contare spazi, maiuscole, trattini)
+        // prende sempre il nome esistente.
+        let __knownProv = null, __knownProvAt = 0;
+        function knownProviderMap() {
+            const now = Date.now();
+            if (__knownProv && now - __knownProvAt < 5000) return __knownProv;
+            const cnt = {};
+            try {
+                const arr = JSON.parse(localStorage.getItem(PRIMARY_KEY) || '[]');
+                if (Array.isArray(arr)) arr.forEach(b => {
+                    const n = String(b && b.original_tipster || '').trim().replace(/\s+/g, ' ');
+                    if (!n || /\ssingole$/i.test(n)) return;
+                    const k = provKey(n); if (!k) return;
+                    const o = (cnt[k] = cnt[k] || {}); o[n] = (o[n] || 0) + 1;
+                });
+            } catch (e) {}
+            let listed = [];
+            try { listed = [...getPureSelectedTipsters(), ...getFullSelectedTipsters()]; } catch (e) {}
+            const map = {};
+            Object.entries(cnt).forEach(([k, o]) => {
+                const names = Object.keys(o);
+                const inList = names.find(n => listed.includes(n));
+                map[k] = inList || names.sort((a, b) => o[b] - o[a])[0];
+            });
+            __knownProv = map; __knownProvAt = now;
+            return map;
+        }
+        function knownProviderSpelling(clean) {
+            const k = provKey(clean);
+            const map = knownProviderMap();
+            if (!map[k]) map[k] = clean;       // nome davvero nuovo: da ora in poi vale questo (anche dentro lo stesso inserimento)
+            return map[k];
+        }
+
         function canonicalizeTipsterName(rawName) {
             if (!rawName) return 'AtmBetSignal';
             const clean = String(rawName).trim().replace(/\s+/g, ' ');
@@ -1084,7 +1119,9 @@
             if (lower.includes('bollamaker')) return 'Stats4bets bollamaker';
             if (lower.includes('automatibet')) return 'Stats4Bets Automatibet';
 
-            return fuzzyProviderName(clean) || clean;        // errore di battitura / spazi diversi: riconosce il fornitore giusto
+            const __fz = fuzzyProviderName(clean);                // errore di battitura / spazi diversi: riconosce il fornitore giusto
+            if (__fz) return __fz;
+            return knownProviderSpelling(clean);                  // stesso nome scritto con spazi/maiuscole diversi: resta quello gia esistente
         }
 
         let currentFilter = 'all';
@@ -3093,6 +3130,9 @@
         }
 
         function persistBets(bets) {
+            // stesso fornitore scritto in modi diversi (spazi, maiuscole): nello storico resta un solo nome
+            try { bets.forEach(b => { const raw = String(b.original_tipster || ''); const c = canonicalizeTipsterName(raw); if (c && c !== raw && provKey(c) === provKey(raw)) b.original_tipster = c; }); } catch (e) {}
+            __knownProv = null;
             localStorage.setItem(PRIMARY_KEY, JSON.stringify(bets));
             localStorage.setItem(ATMBET_KEY, JSON.stringify(bets));
             renderDashboard();
