@@ -2400,7 +2400,7 @@
             const bets = loadAllBets();
             const todayStr = getBettingToday();
 
-            const resolvedBets = bets.filter(b => {
+            const resolvedBets = adUniqueBets(bets.filter(b => {
                 const isResolved = b.status === 'won' || b.status === 'lost';
                 const bDate = getBettingDay(b.event_date);
                 if (!isResolved || bDate !== todayStr) return false;
@@ -2411,7 +2411,7 @@
                 } else {
                     return getFullSelectedTipsters().includes(normTipster);
                 }
-            });
+            }), false);   // il resoconto agli utenti non ha doppioni
 
             if (resolvedBets.length === 0) {
                 alert("Nessuna giocata refertata trovata per la data odierna.");
@@ -3131,6 +3131,25 @@
             return t;
         }
 
+        // Conta una volta sola i doppioni veri (stessa partita, stesso pronostico). Serve SOLO ai calcoli (statistiche e classifica):
+        // nello storico restano tutte le copie. byProvider=true: doppione = stesso fornitore; false: anche fornitori diversi (una sola giocata reale).
+        // Le giocate opposte NON sono doppioni: si contano sempre tutte. Tra le copie si tiene quella pubblicata.
+        function adUniqueBets(list, byProvider) {
+            const rank = (b) => (b.is_published !== false ? 0 : 1);
+            const sorted = list.slice().sort((x, y) => rank(x) - rank(y));
+            const byDay = {};
+            const out = [];
+            sorted.forEach(b => {
+                if (String(b.match_name || '').includes('/')) { out.push(b); return; }   // multiple: mai toccate
+                const day = adDay(b), pk = adPick(b.prediction), pv = byProvider ? canonicalizeTipsterName(b.original_tipster || '') : '';
+                const arr = (byDay[day] = byDay[day] || []);
+                if (arr.some(k => k.pk === pk && k.pv === pv && adSameMatch(k.b, b))) return;
+                arr.push({ b, pk, pv });
+                out.push(b);
+            });
+            return out;
+        }
+
         function autoDedupePublication(bets) {
             const aud = (b) => { const r = betToRow(b); return { p: r.is_pure === true, f: r.is_full === true }; };
             const sent = (b) => b.tg_sent === true || b.tg_sent_pure === true || b.tg_sent_full === true;
@@ -3257,16 +3276,31 @@
             return out;
         }
 
-        // Mette in attesa (nasconde) i pronostici opposti ancora pubblicati. Non tocca mai quelli gia' inviati su Telegram.
+        // Pronostici opposti sulla stessa partita: all'utente ne arriva UNO solo, il piu' probabile (quota piu' bassa).
+        // Gli altri si nascondono solo agli utenti: restano nello storico e nei calcoli admin. Mai toccati quelli gia' inviati su Telegram.
+        // Se hai scelto tu "Mantieni tutti" / "Scarta tutti" per un gruppo, la tua scelta vale e non si tocca piu'.
         function holdOpposites(bets) {
             const res = { groups: 0, changed: 0, lines: [] };
-            getOppositeGroups(bets).filter(c => c.state === 'unresolved').forEach(c => {
-                res.groups++;
-                c.ids.forEach(id => {
-                    const b = bets.find(x => String(x.id) === id);
-                    if (b && b.is_published !== false && !adIsSent(b)) { b.is_published = false; res.changed++; }
+            const odd = (b) => parseFloat(b.odds) || 999;
+            getOppositeGroups(bets).forEach(c => {
+                const members = c.ids.map(id => bets.find(x => String(x.id) === id)).filter(Boolean);
+                if (members.length < 2) return;
+                const sentOnes = members.filter(adIsSent);
+                let keepIds;
+                if (sentOnes.length) keepIds = new Set(sentOnes.map(b => String(b.id)));      // se uno e' gia' partito, resta quello
+                else {
+                    const best = members.slice().sort((x, y) => odd(x) - odd(y))[0];
+                    const same = members.filter(b => adPick(b.prediction) === adPick(best.prediction));
+                    const pub = same.find(b => b.is_published !== false) || same[0];          // tra copie identiche, quella gia' pubblicata
+                    keepIds = new Set([String(pub.id)]);
+                }
+                let touched = false;
+                members.forEach(b => {
+                    const want = keepIds.has(String(b.id));
+                    if (adIsSent(b)) return;
+                    if ((b.is_published !== false) !== want) { b.is_published = want; res.changed++; touched = true; }
                 });
-                res.lines.push(`Opposti, da decidere tu: ${c.match}`);
+                if (touched) { res.groups++; res.lines.push(`Opposti, tenuto il piu' probabile: ${c.match}`); }
             });
             return res;
         }
@@ -3607,7 +3641,7 @@
                 };
             });
 
-            const resolvedBets = allBets.filter(b => b.status === 'won' || b.status === 'lost');
+            const resolvedBets = adUniqueBets(allBets.filter(b => b.status === 'won' || b.status === 'lost'), true);   // doppioni dello stesso fornitore contati una volta
 
             resolvedBets.forEach(bet => {
                 const name = canonicalizeTipsterName(bet.original_tipster);
@@ -3690,7 +3724,7 @@
             const todayBD = getBettingToday();
             const yesterdayBD = addDaysStr(todayBD, -1);
             const d7BD = addDaysStr(todayBD, -7);
-            const simBets = allBets.filter(b => {
+            let simBets = allBets.filter(b => {
                 const isResolved = b.status === 'won' || b.status === 'lost';
                 if (!isResolved) return false;
 
@@ -3704,6 +3738,7 @@
                 return true;
             });
 
+            simBets = adUniqueBets(simBets, false);   // una sola giocata reale per partita/pronostico
             const total = simBets.length;
             const won = simBets.filter(b => b.status === 'won').length;
             const lost = simBets.filter(b => b.status === 'lost').length;
@@ -3851,8 +3886,8 @@
             }
 
             const total = filtered.length;
-            const resolved = filtered.filter(b => b.status === 'won' || b.status === 'lost');
-            const won = filtered.filter(b => b.status === 'won').length;
+            const resolved = adUniqueBets(filtered.filter(b => b.status === 'won' || b.status === 'lost'), false);
+            const won = resolved.filter(b => b.status === 'won').length;
             const winRate = resolved.length > 0 ? ((won / resolved.length) * 100).toFixed(1) : 0;
 
             let netProfit = 0;
