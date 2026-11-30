@@ -1012,6 +1012,8 @@
         function canonicalizeTipsterName(rawName) {
             if (!rawName) return 'AtmBetSignal';
             const clean = String(rawName).trim().replace(/\s+/g, ' ');
+            const __sg = clean.match(/^(.*\S)\s+singole$/i);                       // "Cartel Vip Singole": nome a parte, non va unito al fornitore
+            if (__sg) return canonicalizeTipsterName(__sg[1]) + ' Singole';
             const lower = clean.toLowerCase().replace(/[-_.]/g, ' ').replace(/\s+/g, ' ').trim();
             const __reg = getProviderRegistry();
             const __k = provKey(clean);
@@ -3015,7 +3017,7 @@
                 const matchText = String(b.match_name || b.match || b.teams || 'Evento');
                 let canonicalTipster = canonicalizeTipsterName(b.original_tipster || b.tipster || b.source);
 
-                if (canonicalTipster.toLowerCase().includes('betmines') && !canonicalTipster.toLowerCase().includes('valuebet')) {
+                if (canonicalTipster.toLowerCase().includes('betmines') && !canonicalTipster.toLowerCase().includes('valuebet') && !/ singole$/i.test(canonicalTipster)) {
                     const isParlay = matchText.includes('/');
                     canonicalTipster = isParlay ? 'BetMines' : 'BetMines PreMatch';
                 }
@@ -3349,6 +3351,9 @@
             }
 
             let addedCount = 0;
+            const SPLIT_PROVIDERS = ['Cartel Vip', 'CalcioAI', 'BetMines'];   // le loro doppie restano al Full, le singole vanno al Pure
+            const SPLIT_MIN_ODD = 1.30;                                       // quota minima di ogni singola
+            const splitStats = { made: 0, lowOdd: 0, noOdds: 0, mismatch: 0, dup: 0, names: new Set() };
             lines.forEach((line, idx) => {
                 if (line.includes('|')) {
                     const parts = line.split('|').map(p => p.trim());
@@ -3356,13 +3361,20 @@
                         const datePart = parts[0] || new Date().toISOString().slice(0, 16).replace('T', ' ');
                         const matchPart = parts[1];
                         const predPart = parts[2];
-                        const oddsPart = parseFloat(parts[3].replace(',', '.')) || 1.80;
+                        // QUOTA: un numero (totale) oppure le quote delle singole separate da "/" (es. 1.50 / 1.63): il totale e' il prodotto
+                        let legOdds = null;
+                        let oddsPart;
+                        if (String(parts[3]).includes('/')) {
+                            const lo = String(parts[3]).split('/').map(x => parseFloat(x.trim().replace(',', '.')));
+                            if (lo.length >= 2 && lo.every(v => v > 1)) { legOdds = lo; oddsPart = Math.round(lo.reduce((a, v) => a * v, 1) * 100) / 100; }
+                            else oddsPart = 1.80;
+                        } else oddsPart = parseFloat(String(parts[3]).replace(',', '.')) || 1.80;
                         let tipsterPart = canonicalizeTipsterName(parts[4]);
                         const leaguePart = parts[5] || 'Generale';
 
                         if (oddsPart < 1.30) return;
 
-                        if (tipsterPart.toLowerCase().includes('betmines') && !tipsterPart.toLowerCase().includes('valuebet')) {
+                        if (tipsterPart.toLowerCase().includes('betmines') && !tipsterPart.toLowerCase().includes('valuebet') && !/ singole$/i.test(tipsterPart)) {
                             tipsterPart = matchPart.includes('/') ? 'BetMines' : 'BetMines PreMatch';
                         }
 
@@ -3386,6 +3398,29 @@
                             tg_sent_full: false
                         });
                         addedCount++;
+
+                        // Doppie di Cartel Vip / CalcioAI / BetMines: oltre alla doppia (Full) creo le singole come "<Fornitore> Singole" (Pure)
+                        if (SPLIT_PROVIDERS.includes(tipsterPart) && matchPart.includes('/')) {
+                            const lm = matchPart.split('/').map(x => x.trim());
+                            const lp = predPart.split('/').map(x => x.trim());
+                            const ll = String(leaguePart).split('/').map(x => x.trim());
+                            if (!legOdds) { splitStats.noOdds++; }
+                            else if (lm.length !== legOdds.length || lp.length !== lm.length) { splitStats.mismatch++; }
+                            else {
+                                const spName = tipsterPart + ' Singole';
+                                lm.forEach((m, i) => {
+                                    if (legOdds[i] < SPLIT_MIN_ODD) { splitStats.lowOdd++; return; }
+                                    if (bets.some(b => String(b.match_name).toLowerCase() === m.toLowerCase() && String(b.prediction).toLowerCase() === lp[i].toLowerCase() && canonicalizeTipsterName(b.original_tipster) === spName)) { splitStats.dup++; return; }
+                                    bets.unshift({
+                                        id: 'bet_' + Date.now() + '_' + idx + '_s' + i,
+                                        event_date: datePart, match_name: m, league: ll[i] || ll[0] || 'Generale',
+                                        original_tipster: spName, market: '1X2 / Mercato', prediction: lp[i], odds: legOdds[i], stake: 1.0,
+                                        status: 'pending', is_published: true, tg_sent: false, tg_sent_pure: false, tg_sent_full: false
+                                    });
+                                    splitStats.made++; splitStats.names.add(spName);
+                                });
+                            }
+                        }
                     }
                 }
             });
@@ -3393,7 +3428,19 @@
             if (addedCount > 0) {
                 const dd = autoDedupePublication(bets);
                 persistBets(bets);
-                alert(`Inseriti ${addedCount} nuovi pronostici in blocco!` + ((dd.dup || dd.conf || dd.noRange) ? '\n\n' + dedupeSummaryText(dd) : ''));
+                // i nomi "<Fornitore> Singole" vanno aggiunti al Pure (solo aggiunta: non tolgo niente dalle tue liste)
+                let splitMsg = '';
+                if (splitStats.made || splitStats.noOdds || splitStats.mismatch || splitStats.lowOdd) {
+                    const pl = getPureSelectedTipsters();
+                    const miss = [...splitStats.names].filter(n => !pl.includes(n));
+                    if (miss.length) savePureSelectedTipsters([...pl, ...miss]);
+                    splitMsg = `\n\nSingole create per il Pure: ${splitStats.made}` +
+                        (splitStats.lowOdd ? ` · scartate sotto ${SPLIT_MIN_ODD.toFixed(2)}: ${splitStats.lowOdd}` : '') +
+                        (splitStats.dup ? ` · gia presenti: ${splitStats.dup}` : '') +
+                        (splitStats.noOdds ? `\n⚠️ ${splitStats.noOdds} doppia/e senza le quote delle singole (scrivi 1.50 / 1.63): singole NON create.` : '') +
+                        (splitStats.mismatch ? `\n⚠️ ${splitStats.mismatch} doppia/e con numero di partite, esiti e quote diverso: singole NON create.` : '');
+                }
+                alert(`Inseriti ${addedCount} nuovi pronostici in blocco!` + splitMsg + ((dd.dup || dd.conf || dd.noRange) ? '\n\n' + dedupeSummaryText(dd) : ''));
                 document.getElementById('ai-input').value = '';
                 if (dd.noRange) openConflictModal();
             }
