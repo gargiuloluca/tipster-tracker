@@ -691,6 +691,13 @@
                 </div>
             </section>
 
+            <!-- SPOSTAMENTO UNA TANTUM DELLE SINGOLE GIA INSERITE (si nasconde da sola dopo l'uso) -->
+            <section id="split-card" class="hidden bg-slate-900 border border-cyan-500/30 rounded-2xl p-3.5 space-y-2">
+                <div class="text-xs font-bold text-white">🔀 Sposta nel Pure le singole gia inserite (una volta sola)</div>
+                <p class="text-[10px] text-slate-400">Cartel Vip, CalcioAI e BetMines: le giocate singole gia nello storico diventano "&lt;Fornitore&gt; Singole" e passano dal Full al Pure. Le doppie non cambiano. Ti mostro il riepilogo e chiedo conferma prima.</p>
+                <button type="button" onclick="splitMigrateOnce()" class="w-full px-3 py-2 rounded-lg bg-cyan-500 text-slate-950 text-xs font-extrabold">Controlla e sposta</button>
+            </section>
+
             <!-- MODULO CONFLITTI -->
             <section id="conflict-panel" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 shadow-lg space-y-2">
                 <div class="flex items-center justify-between">
@@ -1008,6 +1015,42 @@
             }
             return (best && !tie) ? best : null;
         }
+
+        // Una doppia ha le partite separate da " / " (oppure da "/" tra due "vs"). "Bodo/Glimt vs Valerenga" e' una partita sola.
+        function splitLegsStr(str) {
+            const t = String(str || '').trim();
+            if (/\s\/\s/.test(t)) return t.split(/\s\/\s/).map(x => x.trim());
+            if (/\bvs\b[^/]*\/[^/]*\bvs\b/i.test(t)) return t.split('/').map(x => x.trim());
+            return [t];
+        }
+        const SPLIT_PROVIDERS = ['Cartel Vip', 'CalcioAI', 'BetMines'];   // le loro doppie restano al Full, le singole vanno al Pure
+        const SPLIT_MIN_ODD = 1.30;                                       // quota minima di ogni singola
+        const SPLIT_FLAG = 'atmbet_split_migrated_v1';
+
+        // Una volta sola: le singole GIA inserite di questi fornitori diventano "<Fornitore> Singole" (Pure, non piu Full)
+        window.splitMigrateOnce = function () {
+            if (localStorage.getItem(SPLIT_FLAG) === '1') { alert('Spostamento gia fatto.'); return; }
+            const bets = loadAllBets();
+            const isDouble = (b) => splitLegsStr(b.match_name).length > 1 || /doppia|tripla|raddopp/i.test(String(b.market || ''));
+            const todo = bets.filter(b => SPLIT_PROVIDERS.includes(canonicalizeTipsterName(b.original_tipster)) && !isDouble(b));
+            if (!todo.length) { alert('Nessuna singola da spostare tra quelle caricate ora. Se ti aspettavi delle giocate, aggiorna la pagina e riprova.'); return; }
+            const per = {};
+            todo.forEach(b => { const p = canonicalizeTipsterName(b.original_tipster); per[p] = per[p] || { n: 0, w: 0, l: 0 }; per[p].n++; if (String(b.status).toLowerCase() === 'won') per[p].w++; if (String(b.status).toLowerCase() === 'lost') per[p].l++; });
+            const sum = Object.entries(per).map(([p, v]) => `• ${p}: ${v.n} singole (${v.w} vinte, ${v.l} perse) → "${p} Singole"`).join('\n');
+            if (!confirm('Sposto queste singole dal Full al Pure?\n\n' + sum + '\n\nLe doppie non cambiano. Si fa una volta sola.')) return;
+            todo.forEach(b => { b.original_tipster = canonicalizeTipsterName(b.original_tipster) + ' Singole'; });
+            persistBets(bets);
+            const pl = getPureSelectedTipsters();
+            const miss = Object.keys(per).map(p => p + ' Singole').filter(n => !pl.includes(n));
+            if (miss.length) savePureSelectedTipsters([...pl, ...miss]);
+            localStorage.setItem(SPLIT_FLAG, '1');
+            const c = document.getElementById('split-card'); if (c) c.classList.add('hidden');
+            alert('Spostate ' + todo.length + ' singole nel Pure.');
+        };
+        document.addEventListener('DOMContentLoaded', () => {
+            const c = document.getElementById('split-card');
+            if (c && localStorage.getItem(SPLIT_FLAG) !== '1') c.classList.remove('hidden');
+        });
 
         function canonicalizeTipsterName(rawName) {
             if (!rawName) return 'AtmBetSignal';
@@ -3018,7 +3061,7 @@
                 let canonicalTipster = canonicalizeTipsterName(b.original_tipster || b.tipster || b.source);
 
                 if (canonicalTipster.toLowerCase().includes('betmines') && !canonicalTipster.toLowerCase().includes('valuebet') && !/ singole$/i.test(canonicalTipster)) {
-                    const isParlay = matchText.includes('/');
+                    const isParlay = splitLegsStr(matchText).length > 1;
                     canonicalTipster = isParlay ? 'BetMines' : 'BetMines PreMatch';
                 }
 
@@ -3351,8 +3394,6 @@
             }
 
             let addedCount = 0;
-            const SPLIT_PROVIDERS = ['Cartel Vip', 'CalcioAI', 'BetMines'];   // le loro doppie restano al Full, le singole vanno al Pure
-            const SPLIT_MIN_ODD = 1.30;                                       // quota minima di ogni singola
             const splitStats = { made: 0, lowOdd: 0, noOdds: 0, mismatch: 0, dup: 0, names: new Set() };
             lines.forEach((line, idx) => {
                 if (line.includes('|')) {
@@ -3365,7 +3406,7 @@
                         // Accetta anche il totale seguito dalle singole (es. 2.44 (1.50 / 1.63)): in quel caso il totale resta quello scritto.
                         let legOdds = null;
                         let oddsPart;
-                        const nLegs = String(matchPart).includes('/') ? String(matchPart).split('/').length : 1;
+                        const nLegs = splitLegsStr(matchPart).length;
                         const nums = (String(parts[3]).replace(/,/g, '.').match(/\d+(?:\.\d+)?/g) || []).map(Number);
                         if (nLegs >= 2 && nums.length === nLegs && nums.every(v => v > 1)) {
                             legOdds = nums; oddsPart = Math.round(nums.reduce((a, v) => a * v, 1) * 100) / 100;
@@ -3379,7 +3420,7 @@
                         if (oddsPart < 1.30) return;
 
                         if (tipsterPart.toLowerCase().includes('betmines') && !tipsterPart.toLowerCase().includes('valuebet') && !/ singole$/i.test(tipsterPart)) {
-                            tipsterPart = matchPart.includes('/') ? 'BetMines' : 'BetMines PreMatch';
+                            tipsterPart = nLegs > 1 ? 'BetMines' : 'BetMines PreMatch';
                         }
 
                         const exists = bets.some(b => b.match_name.toLowerCase() === matchPart.toLowerCase() && b.prediction.toLowerCase() === predPart.toLowerCase());
@@ -3391,7 +3432,7 @@
                             match_name: matchPart,
                             league: leaguePart,
                             original_tipster: tipsterPart,
-                            market: matchPart.includes('/') ? 'Multipla' : '1X2 / Mercato',
+                            market: nLegs > 1 ? 'Multipla' : '1X2 / Mercato',
                             prediction: predPart,
                             odds: oddsPart,
                             stake: 1.0,
@@ -3404,10 +3445,10 @@
                         addedCount++;
 
                         // Doppie di Cartel Vip / CalcioAI / BetMines: oltre alla doppia (Full) creo le singole come "<Fornitore> Singole" (Pure)
-                        if (SPLIT_PROVIDERS.includes(tipsterPart) && matchPart.includes('/')) {
-                            const lm = matchPart.split('/').map(x => x.trim());
-                            const lp = predPart.split('/').map(x => x.trim());
-                            const ll = String(leaguePart).split('/').map(x => x.trim());
+                        if (SPLIT_PROVIDERS.includes(tipsterPart) && nLegs > 1) {
+                            const lm = splitLegsStr(matchPart);
+                            const lp = splitLegsStr(predPart);
+                            const ll = splitLegsStr(leaguePart);
                             if (!legOdds) { splitStats.noOdds++; }
                             else if (lm.length !== legOdds.length || lp.length !== lm.length) { splitStats.mismatch++; }
                             else {
