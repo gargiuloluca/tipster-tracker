@@ -3859,19 +3859,6 @@
             scanForConflictsAndDuplicates(allBets);
             try { updateConflictBadge(); } catch (e) {}
 
-            const tipsters = [...new Set(allBets.map(b => canonicalizeTipsterName(b.original_tipster)).filter(Boolean))];
-            const select = document.getElementById('tipster-select-filter');
-            
-            const previousVal = select.value || currentTipsterFilter;
-            select.innerHTML = '<option value="all">Tutti i Fornitori</option>';
-            tipsters.forEach(t => {
-                const opt = document.createElement('option');
-                opt.value = t;
-                opt.innerText = t;
-                if (t === previousVal) opt.selected = true;
-                select.appendChild(opt);
-            });
-
             updateClusterOptimizerSummary(allBets);
 
             if (currentClusterMode === 'pure') {
@@ -3883,6 +3870,21 @@
                 allBets = allBets.filter(b => allowedFull.includes(canonicalizeTipsterName(b.original_tipster)));
             }
             // modalita' "Tutti": nessun filtro, tutti i fornitori indistintamente
+            // Menu dei fornitori: segue il gruppo scelto (Pure = solo fornitori Pure, Full = solo Full, Tutti = tutti)
+            {
+                const tipsters = [...new Set(allBets.map(b => canonicalizeTipsterName(b.original_tipster)).filter(Boolean))].sort((x, y) => x.localeCompare(y));
+                const select = document.getElementById('tipster-select-filter');
+                if (currentTipsterFilter !== 'all' && !tipsters.some(t => t.toLowerCase() === currentTipsterFilter.toLowerCase())) currentTipsterFilter = 'all';   // il fornitore scelto non e nel gruppo
+                select.innerHTML = '<option value="all">Tutti i Fornitori</option>';
+                tipsters.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t;
+                    opt.innerText = t;
+                    if (t.toLowerCase() === currentTipsterFilter.toLowerCase()) opt.selected = true;
+                    select.appendChild(opt);
+                });
+                select.value = currentTipsterFilter === 'all' ? 'all' : (tipsters.find(t => t.toLowerCase() === currentTipsterFilter.toLowerCase()) || 'all');
+            }
 
             const unitMultiplierEl = document.getElementById('admin-unit-multiplier');
             const unitVal = parseFloat(unitMultiplierEl ? unitMultiplierEl.value : 10) || 10;
