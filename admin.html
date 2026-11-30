@@ -3361,14 +3361,18 @@
                         const datePart = parts[0] || new Date().toISOString().slice(0, 16).replace('T', ' ');
                         const matchPart = parts[1];
                         const predPart = parts[2];
-                        // QUOTA: un numero (totale) oppure le quote delle singole separate da "/" (es. 1.50 / 1.63): il totale e' il prodotto
+                        // QUOTA: un numero (totale della giocata) oppure le quote delle singole (es. 1.50 / 1.63, il totale e' il prodotto).
+                        // Accetta anche il totale seguito dalle singole (es. 2.44 (1.50 / 1.63)): in quel caso il totale resta quello scritto.
                         let legOdds = null;
                         let oddsPart;
-                        if (String(parts[3]).includes('/')) {
-                            const lo = String(parts[3]).split('/').map(x => parseFloat(x.trim().replace(',', '.')));
-                            if (lo.length >= 2 && lo.every(v => v > 1)) { legOdds = lo; oddsPart = Math.round(lo.reduce((a, v) => a * v, 1) * 100) / 100; }
-                            else oddsPart = 1.80;
-                        } else oddsPart = parseFloat(String(parts[3]).replace(',', '.')) || 1.80;
+                        const nLegs = String(matchPart).includes('/') ? String(matchPart).split('/').length : 1;
+                        const nums = (String(parts[3]).replace(/,/g, '.').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+                        if (nLegs >= 2 && nums.length === nLegs && nums.every(v => v > 1)) {
+                            legOdds = nums; oddsPart = Math.round(nums.reduce((a, v) => a * v, 1) * 100) / 100;
+                        } else if (nLegs >= 2 && nums.length === nLegs + 1 && nums.slice(1).every(v => v > 1)) {
+                            legOdds = nums.slice(1); oddsPart = nums[0] > 1 ? nums[0] : Math.round(legOdds.reduce((a, v) => a * v, 1) * 100) / 100;
+                        } else oddsPart = nums.length ? nums[0] : 1.80;
+                        if (!(oddsPart > 0)) oddsPart = 1.80;
                         let tipsterPart = canonicalizeTipsterName(parts[4]);
                         const leaguePart = parts[5] || 'Generale';
 
