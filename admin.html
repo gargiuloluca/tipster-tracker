@@ -666,7 +666,7 @@
                 <div class="flex items-center justify-between gap-2 cursor-pointer" onclick="document.getElementById('mp-body').classList.toggle('hidden')">
                     <div>
                         <h2 class="text-xs sm:text-sm font-bold text-white">🎰 Multiple del giorno</h2>
-                        <p class="text-[10px] text-slate-400">2 multiple automatiche ogni giorno alle 10:30 · visibili solo a te · tocca per aprire o chiudere</p>
+                        <p class="text-[10px] text-slate-400">3 multiple automatiche ogni giorno alle 10:30 (Prudente quota 5+, Equilibrata 10+, Alta 20+) · visibili solo a te · tocca per aprire o chiudere</p>
                     </div>
                     <span id="mp-badge" class="text-[10px] font-mono text-fuchsia-300 shrink-0">-</span>
                 </div>
@@ -684,6 +684,7 @@
                     <div class="flex gap-1 overflow-x-auto text-[10px]" id="mp-filters"></div>
                     <div id="mp-kpi" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono"></div>
                     <div id="mp-legstats" class="text-[10px] text-slate-400"></div>
+                    <div id="mp-strat" class="space-y-1"></div>
 
                     <div class="pt-1 text-[11px] text-slate-400 font-bold">📚 Storico per giorno (tocca un giorno per aprirlo)</div>
                     <div class="flex gap-1 overflow-x-auto text-[10px]" id="mp-esito"></div>
@@ -4269,6 +4270,20 @@
             $('mp-legstats').textContent = (lg ? `Singole selezioni: ${s.lw} vinte su ${lg} (${(100 * s.lw / lg).toFixed(1)}%). ` : '') +
                 (s.closed < 100 ? 'Con meno di 100 multiple chiuse il risultato dice poco: il caso pesa moltissimo.' : '');
 
+            // Confronto strategie (solo multiple automatiche del periodo scelto)
+            const stratOf = (r) => { const n = String(r.name || '').replace(/^Auto · /, ''); return /^(Prudente|Equilibrata|Alta)$/.test(n) ? n : 'Prime prove'; };
+            const groups = {};
+            base.filter((r) => r.auto).forEach((r) => { (groups[stratOf(r)] = groups[stratOf(r)] || []).push(r); });
+            const order = ['Prudente', 'Equilibrata', 'Alta', 'Prime prove'].filter((k) => groups[k]);
+            $('mp-strat').innerHTML = order.length ? '<div class="text-[10px] text-slate-400 font-sans pt-1">Confronto strategie</div>' + order.map((k) => {
+                const t = stats(groups[k]);
+                const col = t.profit > 0 ? 'text-emerald-400' : (t.profit < 0 ? 'text-rose-400' : 'text-slate-300');
+                return `<div class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-[11px] font-mono">
+                    <span class="font-bold text-white font-sans">${k}</span>
+                    <span class="text-slate-400">${t.closed} chiuse · ${t.won} vinte · quota ${f(t.avgOdd || null, 1)}</span>
+                    <span class="${col} font-bold">${sgn(t.profit)} · ${f(t.roi, 0, '%')}</span></div>`;
+            }).join('') : '';
+
             // Storico per giorno (esclusi i giorni di oggi: stanno sopra)
             $('mp-esito').innerHTML = ESITI.map(([k, l]) =>
                 `<button type="button" onclick="mpEsito('${k}')" class="px-2.5 py-1 rounded-lg border ${esito === k ? 'bg-slate-200 text-slate-950 border-slate-200 font-bold' : 'border-slate-700 text-slate-300'} shrink-0">${l}</button>`).join('');
@@ -4321,7 +4336,7 @@
             setMsg('Creo le multiple...', true);
             const r = await rpc('admin_multiples_make');
             if (!r) return;
-            if (r.ok) setMsg(r.create ? `Create ${r.create} multiple (singole disponibili: ${r.singole_disponibili}).` : 'Le multiple di oggi esistono già. Per rifarle, eliminale e premi di nuovo.', true);
+            if (r.ok) setMsg(r.create ? `Create ${r.create} multiple (singole disponibili: ${r.singole_disponibili})` + ((r.saltate || []).length ? ` · non riuscite: ${r.saltate.join(', ')} (poche singole per quella quota)` : '') + '.' : 'Le multiple di oggi esistono già. Per rifarle, eliminale e premi di nuovo.', true);
             else setMsg('Non create: ' + (r.motivo || 'motivo non indicato'));
             await load();
         };
