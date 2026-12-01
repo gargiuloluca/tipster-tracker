@@ -695,7 +695,7 @@
             <!-- SPOSTAMENTO UNA TANTUM DELLE SINGOLE GIA INSERITE (si nasconde da sola dopo l'uso) -->
             <section id="split-card" class="hidden bg-slate-900 border border-cyan-500/30 rounded-2xl p-3.5 space-y-2">
                 <div class="text-xs font-bold text-white">🔀 Sposta nel Pure le singole gia inserite (una volta sola)</div>
-                <p class="text-[10px] text-slate-400">Cartel Vip, CalcioAI e BetMines: le giocate singole gia nello storico diventano "&lt;Fornitore&gt; Singole" e passano dal Full al Pure. Le doppie non cambiano. Ti mostro il riepilogo e chiedo conferma prima.</p>
+                <p class="text-[10px] text-slate-400">Cartel Vip, CalcioAI, BetMines e Cassandra: le giocate singole gia nello storico diventano "&lt;Fornitore&gt; Singole" e passano dal Full al Pure. Le doppie non cambiano. Ti mostro il riepilogo e chiedo conferma prima.</p>
                 <button type="button" onclick="splitMigrateOnce()" class="w-full px-3 py-2 rounded-lg bg-cyan-500 text-slate-950 text-xs font-extrabold">Controlla e sposta</button>
             </section>
 
@@ -1024,9 +1024,9 @@
             if (/\bvs\b[^/]*\/[^/]*\bvs\b/i.test(t)) return t.split('/').map(x => x.trim());
             return [t];
         }
-        const SPLIT_PROVIDERS = ['Cartel Vip', 'CalcioAI', 'BetMines'];   // le loro doppie restano al Full, le singole vanno al Pure
+        const SPLIT_PROVIDERS = ['Cartel Vip', 'CalcioAI', 'BetMines', 'Cassandra'];   // le loro doppie restano al Full, le singole vanno al Pure
         const SPLIT_MIN_ODD = 1.30;                                       // quota minima di ogni singola
-        const SPLIT_FLAG = 'atmbet_split_migrated_v1';
+        const SPLIT_FLAG = 'atmbet_split_migrated_v2';   // v2: aggiunto Cassandra (le singole gia spostate degli altri non si toccano: sono gia "... Singole")
 
         // Una volta sola: le singole GIA inserite di questi fornitori diventano "<Fornitore> Singole" (Pure, non piu Full)
         window.splitMigrateOnce = function () {
