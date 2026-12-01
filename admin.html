@@ -692,6 +692,12 @@
                 </div>
             </section>
 
+            <!-- PULIZIA DOPPIONI GIA NELLO STORICO (stesso fornitore, stessa partita, stesso pronostico) -->
+            <section id="dup-card" class="bg-slate-900 border border-amber-500/30 rounded-2xl p-3.5 space-y-2">
+                <div class="text-xs font-bold text-white">🧹 Elimina i doppioni dello stesso fornitore</div>
+                <p class="text-[10px] text-slate-400">Stesso fornitore, stesso giorno, stessa partita (anche scritta in modo diverso) e stesso pronostico: ne resta una sola. Si tiene quella gia inviata, poi quella conclusa, poi quella pubblicata. Le doppie e i pronostici di fornitori diversi non si toccano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
+                <button type="button" onclick="dedupeSameProvider()" class="w-full px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold">Controlla doppioni</button>
+            </section>
             <!-- SPOSTAMENTO UNA TANTUM DELLE SINGOLE GIA INSERITE (si nasconde da sola dopo l'uso) -->
             <section id="split-card" class="hidden bg-slate-900 border border-cyan-500/30 rounded-2xl p-3.5 space-y-2">
                 <div class="text-xs font-bold text-white">🔀 Sposta nel Pure le singole gia inserite (una volta sola)</div>
@@ -1027,6 +1033,26 @@
         const SPLIT_PROVIDERS = ['Cartel Vip', 'CalcioAI', 'BetMines', 'Cassandra'];   // le loro doppie restano al Full, le singole vanno al Pure
         const SPLIT_MIN_ODD = 1.30;                                       // quota minima di ogni singola
         const SPLIT_FLAG = 'atmbet_split_migrated_v2';   // v2: aggiunto Cassandra (le singole gia spostate degli altri non si toccano: sono gia "... Singole")
+
+        // Elimina i doppioni veri dello stesso fornitore gia presenti nello storico. Tra le copie resta: gia inviata > conclusa > pubblicata > prima della lista.
+        window.dedupeSameProvider = function () {
+            const bets = loadAllBets();
+            const score = (b) => (b.tg_sent || b.tg_sent_pure || b.tg_sent_full ? 100 : 0) + (b.status === 'won' || b.status === 'lost' || b.status === 'void' ? 10 : 0) + (b.is_published !== false ? 1 : 0);
+            const order = bets.map((b, i) => ({ b, i })).sort((x, y) => score(y.b) - score(x.b) || x.i - y.i);
+            const kept = [], drop = new Set(), per = {};
+            order.forEach(({ b }) => {
+                if (String(b.match_name || '').includes('/')) { kept.push({ b, pv: '', pk: '' }); return; }
+                const pv = canonicalizeTipsterName(b.original_tipster), pk = adPick(b.prediction);
+                const twin = kept.find(k => k.pv === pv && k.pk === pk && adSameMatch(k.b, b));
+                if (twin) { drop.add(b); per[pv] = (per[pv] || 0) + 1; if (b.is_published !== false) twin.b.is_published = true; }   // se la copia tolta era visibile, resta visibile quella tenuta
+                else kept.push({ b, pv, pk });
+            });
+            if (!drop.size) { alert('Nessun doppione dello stesso fornitore: e tutto a posto.'); return; }
+            const sum = Object.entries(per).sort((a, b) => b[1] - a[1]).map(([p, n]) => `• ${p}: ${n}`).join('\n');
+            if (!confirm(`Elimino ${drop.size} doppioni (ne resta una copia per giocata):\n\n${sum}\n\nFatto un Backup Completo prima?`)) return;
+            persistBets(bets.filter(b => !drop.has(b)));
+            alert(`Eliminati ${drop.size} doppioni.`);
+        };
 
         // Una volta sola: le singole GIA inserite di questi fornitori diventano "<Fornitore> Singole" (Pure, non piu Full)
         window.splitMigrateOnce = function () {
