@@ -3191,6 +3191,15 @@
             return out;
         }
 
+        // Giocata gia presente? Stesso fornitore, stesso giorno, stessa partita (anche scritta in modo diverso: "vs" / "-", "BK", "FC"...) e stesso pronostico
+        // (anche "1+Under 3.5" = "1 + Under 3.5"). Serve a non creare doppioni quando la stessa giocata arriva due volte.
+        function adAlreadyHas(bets, dateStr, matchName, pred, provider) {
+            const probe = { event_date: dateStr, match_name: matchName, prediction: pred };
+            const pv = String(provider || '').toLowerCase();
+            const pk = adPick(pred);
+            return bets.some(b => canonicalizeTipsterName(b.original_tipster).toLowerCase() === pv && adPick(b.prediction) === pk && adSameMatch(b, probe));
+        }
+
         function autoDedupePublication(bets) {
             const aud = (b) => { const r = betToRow(b); return { p: r.is_pure === true, f: r.is_full === true }; };
             const sent = (b) => b.tg_sent === true || b.tg_sent_pure === true || b.tg_sent_full === true;
@@ -3498,8 +3507,10 @@
                             tipsterPart = nLegs > 1 ? 'BetMines' : 'BetMines PreMatch';
                         }
 
-                        const exists = bets.some(b => b.match_name.toLowerCase() === matchPart.toLowerCase() && b.prediction.toLowerCase() === predPart.toLowerCase());
-                        if (exists) return;
+                        const __dupe = nLegs > 1
+                            ? bets.some(b => b.match_name.toLowerCase() === matchPart.toLowerCase() && adPick(b.prediction) === adPick(predPart) && adDay(b) === adDay({ event_date: datePart }) && canonicalizeTipsterName(b.original_tipster) === tipsterPart)
+                            : adAlreadyHas(bets, datePart, matchPart, predPart, tipsterPart);
+                        if (__dupe) { splitStats.dup++; return; }
 
                         bets.unshift({
                             id: 'bet_' + Date.now() + '_' + idx,
@@ -3530,7 +3541,7 @@
                                 const spName = tipsterPart + ' Singole';
                                 lm.forEach((m, i) => {
                                     if (legOdds[i] < SPLIT_MIN_ODD) { splitStats.lowOdd++; return; }
-                                    if (bets.some(b => String(b.match_name).toLowerCase() === m.toLowerCase() && String(b.prediction).toLowerCase() === lp[i].toLowerCase() && canonicalizeTipsterName(b.original_tipster) === spName)) { splitStats.dup++; return; }
+                                    if (adAlreadyHas(bets, datePart, m, lp[i], spName)) { splitStats.dup++; return; }
                                     bets.unshift({
                                         id: 'bet_' + Date.now() + '_' + idx + '_s' + i,
                                         event_date: datePart, match_name: m, league: ll[i] || ll[0] || 'Generale',
@@ -3563,6 +3574,8 @@
                 alert(`Inseriti ${addedCount} nuovi pronostici in blocco!` + splitMsg + ((dd.dup || dd.conf || dd.noRange) ? '\n\n' + dedupeSummaryText(dd) : ''));
                 document.getElementById('ai-input').value = '';
                 if (dd.noRange) openConflictModal();
+            } else if (splitStats.dup) {
+                alert(`Nessun pronostico nuovo: ${splitStats.dup} gia presenti (stesso fornitore, stessa partita, stesso pronostico).`);
             }
         }
 
