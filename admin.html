@@ -3199,7 +3199,21 @@
             }
         });
 
+        // Cache: evita di rileggere, rinominare e riordinare tutto lo storico a ogni chiamata (era il motivo dei blocchi)
+        let __betsCache = { key: null, data: null };
         function loadAllBets() {
+            let key = null;
+            try {
+                key = (localStorage.getItem(PRIMARY_KEY) || '') + '|' + (localStorage.getItem(ATMBET_KEY) || '').length + '|' + (localStorage.getItem(TIPSTER_REG_KEY) || '') + '|' + (localStorage.getItem(PURE_TIPSTERS_KEY) || '') + (localStorage.getItem(FULL_TIPSTERS_KEY) || '');
+            } catch (e) {}
+            if (key !== null && __betsCache.key === key && __betsCache.data) {
+                return __betsCache.data.map(x => Object.assign({}, x));   // copie: chi modifica non sporca la cache
+            }
+            const fresh = loadAllBetsCompute();
+            if (key !== null) __betsCache = { key, data: fresh.map(x => Object.assign({}, x)) };
+            return fresh;
+        }
+        function loadAllBetsCompute() {
             let bets = [];
             const rawV1 = localStorage.getItem(PRIMARY_KEY);
             if (rawV1) {
