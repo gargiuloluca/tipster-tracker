@@ -2823,6 +2823,8 @@
             const conflictContainer = document.getElementById('conflict-items-container');
             const badge = document.getElementById('conflict-count-badge');
             if (!conflictPanel || !conflictContainer) return;
+            if (window.__dataVer >= 0 && window.__scanVer === window.__dataVer) return;   // niente da ricontrollare se i dati non sono cambiati
+            window.__scanVer = window.__dataVer;
 
             // Regola automatica: i pronostici opposti sulla stessa partita vengono messi in attesa (nascosti) finche' non scegli.
             if (!window.__autoHoldBusy) {
@@ -3201,11 +3203,17 @@
 
         // Cache: evita di rileggere, rinominare e riordinare tutto lo storico a ogni chiamata (era il motivo dei blocchi)
         let __betsCache = { key: null, data: null };
-        function loadAllBets() {
-            let key = null;
+        window.__dataVer = 0;
+        (function () {   // ogni scrittura dei dati/impostazioni cambia la versione: la cache si rinnova solo allora
             try {
-                key = (localStorage.getItem(PRIMARY_KEY) || '') + '|' + (localStorage.getItem(ATMBET_KEY) || '').length + '|' + (localStorage.getItem(TIPSTER_REG_KEY) || '') + '|' + (localStorage.getItem(PURE_TIPSTERS_KEY) || '') + (localStorage.getItem(FULL_TIPSTERS_KEY) || '');
-            } catch (e) {}
+                const _set = Storage.prototype.setItem, _rem = Storage.prototype.removeItem;
+                Storage.prototype.setItem = function (k, v) { window.__dataVer++; return _set.call(this, k, v); };
+                Storage.prototype.removeItem = function (k) { window.__dataVer++; return _rem.call(this, k); };
+                window.addEventListener('storage', () => { window.__dataVer++; });
+            } catch (e) { window.__dataVer = -1; }
+        })();
+        function loadAllBets() {
+            let key = window.__dataVer >= 0 ? window.__dataVer : null;
             if (key !== null && __betsCache.key === key && __betsCache.data) {
                 return __betsCache.data.map(x => Object.assign({}, x));   // copie: chi modifica non sporca la cache
             }
@@ -4128,8 +4136,17 @@
             document.getElementById('stat-profit').innerText = (netProfit >= 0 ? '+' : '') + netProfit.toFixed(2) + 'u';
             document.getElementById('stat-yield').innerText = (yieldVal >= 0 ? '+' : '') + yieldVal + '%';
 
-            renderTable(filtered);
-            renderMobileCards(filtered);
+            const __lim = window.__rowLimit || 80;
+            renderTable(filtered.slice(0, __lim));
+            renderMobileCards(filtered.slice(0, __lim));
+            if (filtered.length > __lim) {
+                const more = filtered.length - __lim;
+                const btn = `<button type="button" onclick="window.__rowLimit=(window.__rowLimit||80)+150;renderDashboard()" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold">Mostra altri (${more} nascosti)</button>`;
+                const tb = document.getElementById('bets-tbody');
+                if (tb) tb.insertAdjacentHTML('beforeend', `<tr><td colspan="9" class="text-center py-3">${btn}</td></tr>`);
+                const mc = document.getElementById('admin-mobile-bets-container');
+                if (mc) mc.insertAdjacentHTML('beforeend', `<div class="text-center py-3">${btn}</div>`);
+            }
         }
 
         function getTipsterOptionsHtml(selectedTipster) {
