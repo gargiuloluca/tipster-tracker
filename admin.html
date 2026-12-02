@@ -692,6 +692,11 @@
                 </div>
             </section>
 
+            <section id="fix-card" class="bg-slate-900 border border-rose-500/30 rounded-2xl p-3.5 space-y-2">
+                <div class="text-xs font-bold text-white">🛠️ Ripristina esiti segnati per errore</div>
+                <p class="text-[10px] text-slate-400">Cerca le giocate segnate vinte/perse la cui partita non e ancora iniziata e le rimette "in corso". Ti mostro l'elenco e chiedo conferma.</p>
+                <button type="button" onclick="fixFutureResults()" class="w-full px-3 py-2 rounded-lg bg-rose-500 text-white text-xs font-extrabold">Controlla esiti</button>
+            </section>
             <!-- PULIZIA DOPPIONI GIA NELLO STORICO (stesso fornitore, stessa partita, stesso pronostico) -->
             <section id="dup-card" class="bg-slate-900 border border-amber-500/30 rounded-2xl p-3.5 space-y-2">
                 <div class="text-xs font-bold text-white">🧹 Elimina i doppioni dello stesso fornitore</div>
@@ -1033,6 +1038,19 @@
         const SPLIT_PROVIDERS = ['Cartel Vip', 'CalcioAI', 'BetMines', 'Cassandra'];   // le loro doppie restano al Full, le singole vanno al Pure
         const SPLIT_MIN_ODD = 1.30;                                       // quota minima di ogni singola
         const SPLIT_FLAG = 'atmbet_split_migrated_v2';   // v2: aggiunto Cassandra (le singole gia spostate degli altri non si toccano: sono gia "... Singole")
+
+        // Ripristino: una partita che non e ancora iniziata non puo essere vinta/persa. Rimette "in corso" gli esiti segnati per errore.
+        window.fixFutureResults = function () {
+            const bets = loadAllBets();
+            const now = Date.now();
+            const bad = bets.filter(b => (b.status === 'won' || b.status === 'lost') && String(b.match_name || '').indexOf('/') < 0 && new Date(String(b.event_date).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(b.event_date)) ? '' : '+01:00')).getTime() > now);
+            if (!bad.length) { alert('Nessun esito sbagliato: tutte le partite concluse hanno una data passata.'); return; }
+            const list = bad.slice(0, 12).map(b => `• ${b.match_name} (${canonicalizeTipsterName(b.original_tipster)}) ${b.event_date}`).join('\n');
+            if (!confirm(`${bad.length} giocate sono segnate vinte/perse ma la partita non e ancora iniziata:\n\n${list}\n\nLe rimetto "in corso"?`)) return;
+            bad.forEach(b => { b.status = 'pending'; });
+            persistBets(bets);
+            alert(`Rimesse in corso ${bad.length} giocate.`);
+        };
 
         // Elimina i doppioni veri dello stesso fornitore gia presenti nello storico. Tra le copie resta: gia inviata > conclusa > pubblicata > prima della lista.
         window.dedupeSameProvider = function () {
@@ -3479,10 +3497,12 @@
 
             let updatedCount = 0;
             lines.forEach(line => {
-                let isWon = /esito:\s*vinta|vinta|won|win/i.test(line);
-                let isLost = /esito:\s*persa|persa|lost|lose/i.test(line);
-                let isVoid = /void|annullata|rimborso/i.test(line);
-                let isPending = /in corso|aperta|pending/i.test(line);
+                // Aggiornamento esiti SOLO per righe senza "|" (le righe con "|" sono nuovi pronostici: un nome come "WinnersClub" non e un esito)
+                if (line.includes('|')) return;
+                let isWon = /\b(vinta|won)\b/i.test(line);
+                let isLost = /\b(persa|lost)\b/i.test(line);
+                let isVoid = /\b(void|annullata|rimborso)\b/i.test(line);
+                let isPending = /\b(in corso|aperta|pending)\b/i.test(line);
 
                 if (isWon || isLost || isVoid || isPending) {
                     const targetStatus = isWon ? 'won' : (isLost ? 'lost' : (isVoid ? 'void' : 'pending'));
