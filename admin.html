@@ -574,6 +574,42 @@
                     </div>
                 </div>
 
+
+                <!-- SELETTORE FORNITORI GOLD -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between cursor-pointer select-none" onclick="toggleAccordion('gold-accordion-body', 'gold-accordion-icon')">
+                        <span class="text-xs font-bold text-yellow-300 flex items-center gap-1.5">🥇 Fornitori Gold Selection (invio nel canale Pure)</span>
+                        <div class="flex items-center gap-1.5 text-slate-400 text-xs font-mono">
+                            <span id="gold-selected-count" class="bg-slate-800 text-slate-200 px-2 py-0.5 rounded text-[10px]">0 attivi</span>
+                            <i data-lucide="chevron-down" id="gold-accordion-icon" class="w-4 h-4 transition-transform duration-200"></i>
+                        </div>
+                    </div>
+                    <div id="gold-accordion-body" class="hidden pt-2 border-t border-slate-800/80 space-y-2">
+                        <div class="flex gap-2">
+                            <button type="button" onclick="selectAllTipsters('gold', true)" class="text-[10px] bg-slate-900 hover:bg-slate-800 text-slate-300 px-2.5 py-1 rounded border border-slate-700">Seleziona Tutti</button>
+                            <button type="button" onclick="selectAllTipsters('gold', false)" class="text-[10px] bg-slate-900 hover:bg-slate-800 text-slate-300 px-2.5 py-1 rounded border border-slate-700">Deseleziona Tutti</button>
+                        </div>
+                        <div id="gold-tipsters-checkboxes" class="flex flex-wrap items-center gap-1.5 pt-1"></div>
+                    </div>
+                </div>
+
+                <!-- SELETTORE FORNITORI SILVER -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between cursor-pointer select-none" onclick="toggleAccordion('silver-accordion-body', 'silver-accordion-icon')">
+                        <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">🥈 Fornitori Silver Selection (invio nel canale Pure)</span>
+                        <div class="flex items-center gap-1.5 text-slate-400 text-xs font-mono">
+                            <span id="silver-selected-count" class="bg-slate-800 text-slate-200 px-2 py-0.5 rounded text-[10px]">0 attivi</span>
+                            <i data-lucide="chevron-down" id="silver-accordion-icon" class="w-4 h-4 transition-transform duration-200"></i>
+                        </div>
+                    </div>
+                    <div id="silver-accordion-body" class="hidden pt-2 border-t border-slate-800/80 space-y-2">
+                        <div class="flex gap-2">
+                            <button type="button" onclick="selectAllTipsters('silver', true)" class="text-[10px] bg-slate-900 hover:bg-slate-800 text-slate-300 px-2.5 py-1 rounded border border-slate-700">Seleziona Tutti</button>
+                            <button type="button" onclick="selectAllTipsters('silver', false)" class="text-[10px] bg-slate-900 hover:bg-slate-800 text-slate-300 px-2.5 py-1 rounded border border-slate-700">Deseleziona Tutti</button>
+                        </div>
+                        <div id="silver-tipsters-checkboxes" class="flex flex-wrap items-center gap-1.5 pt-1"></div>
+                    </div>
+                </div>
                 <div class="flex flex-col gap-3 pt-2 border-t border-slate-800/80">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div class="grid grid-cols-2 sm:flex sm:items-center gap-2">
@@ -582,6 +618,12 @@
                             </button>
                             <button type="button" onclick="dispatchTelegramSignals('full')" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-black px-3 py-2 rounded-xl transition flex items-center justify-center gap-1 shadow">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> All-Inclusive
+                            </button>
+                            <button type="button" onclick="dispatchTelegramSignals('gold')" class="bg-yellow-500 hover:bg-yellow-400 text-slate-950 text-xs font-black px-3 py-2 rounded-xl transition flex items-center justify-center gap-1 shadow">
+                                <i data-lucide="send" class="w-3.5 h-3.5"></i> Gold → Pure
+                            </button>
+                            <button type="button" onclick="dispatchTelegramSignals('silver')" class="bg-slate-300 hover:bg-slate-200 text-slate-950 text-xs font-black px-3 py-2 rounded-xl transition flex items-center justify-center gap-1 shadow">
+                                <i data-lucide="send" class="w-3.5 h-3.5"></i> Silver → Pure
                             </button>
                         </div>
                         <span id="tg_status_msg" class="text-[11px] font-mono text-emerald-400 font-bold text-center sm:text-right"></span>
@@ -627,7 +669,7 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-1 overflow-x-auto">
+                    <div class="grid grid-cols-3 sm:grid-cols-5 gap-1 overflow-x-auto">
                         <button type="button" onclick="setClusterFilter('pure', this)" id="btn-cluster-pure" class="cluster-btn px-2 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[10px] sm:text-xs font-bold transition text-center truncate">
                             Pure Signal
                         </button>
@@ -636,6 +678,12 @@
                         </button>
                         <button type="button" onclick="setClusterFilter('all', this)" id="btn-cluster-all" class="cluster-btn cluster-pill-active px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-slate-300 text-[10px] sm:text-xs font-bold transition text-center truncate">
                             Tutti
+                        </button>
+                        <button type="button" onclick="setClusterFilter('gold', this)" id="btn-cluster-gold" class="cluster-btn px-2 py-1.5 rounded-lg border border-yellow-500/40 bg-yellow-500/10 text-yellow-300 text-[10px] sm:text-xs font-bold transition text-center truncate">
+                            Gold Selection
+                        </button>
+                        <button type="button" onclick="setClusterFilter('silver', this)" id="btn-cluster-silver" class="cluster-btn px-2 py-1.5 rounded-lg border border-slate-400/40 bg-slate-500/10 text-slate-200 text-[10px] sm:text-xs font-bold transition text-center truncate">
+                            Silver Selection
                         </button>
                     </div>
                 </div>
@@ -923,6 +971,8 @@
         const TG_CONF_KEY = 'atmbet_tg_config';
         const PURE_TIPSTERS_KEY = 'atmbet_pure_selected_tipsters';
         const FULL_TIPSTERS_KEY = 'atmbet_full_selected_tipsters';
+        const GOLD_TIPSTERS_KEY = 'atmbet_gold_selected_tipsters';
+        const SILVER_TIPSTERS_KEY = 'atmbet_silver_selected_tipsters';
         const TIPSTER_REG_KEY = 'atmbet_tipster_registry';
         const AUTHORIZED_PARTNERS_KEY = 'atmbet_authorized_partners_list';
 
@@ -1351,8 +1401,26 @@
             renderTipstersSelectors();
         }
 
+        function getGoldSilverList(type) {
+            try {
+                const raw = localStorage.getItem(type === 'gold' ? GOLD_TIPSTERS_KEY : SILVER_TIPSTERS_KEY);
+                if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) return parsed; }
+            } catch (e) {}
+            return getPureSelectedTipsters().slice();   // proposta iniziale: come il Pure, poi la modifichi tu
+        }
+        function saveGoldSilverList(type, list) {
+            localStorage.setItem(type === 'gold' ? GOLD_TIPSTERS_KEY : SILVER_TIPSTERS_KEY, JSON.stringify(list));
+            pushSetting(type === 'gold' ? 'gold_tipsters' : 'silver_tipsters', list);
+            renderTipstersSelectors();
+        }
+        function getTipsterListByType(type) {
+            if (type === 'pure') return getPureSelectedTipsters();
+            if (type === 'gold' || type === 'silver') return getGoldSilverList(type);
+            return getFullSelectedTipsters();
+        }
+
         function toggleTipster(type, tipsterName, isChecked) {
-            let current = type === 'pure' ? getPureSelectedTipsters() : getFullSelectedTipsters();
+            let current = getTipsterListByType(type).slice();
             const canonical = canonicalizeTipsterName(tipsterName);
 
             if (isChecked) {
@@ -1362,6 +1430,7 @@
             }
 
             if (type === 'pure') savePureSelectedTipsters(current);
+            else if (type === 'gold' || type === 'silver') saveGoldSilverList(type, current);
             else saveFullSelectedTipsters(current);
         }
 
@@ -1373,6 +1442,7 @@
 
             const newList = selectAll ? allTipsters : [];
             if (type === 'pure') savePureSelectedTipsters(newList);
+            else if (type === 'gold' || type === 'silver') saveGoldSilverList(type, newList);
             else saveFullSelectedTipsters(newList);
         }
 
@@ -1417,6 +1487,23 @@
                     <span>${t}</span>
                 `;
                 fullContainer.appendChild(label);
+            });
+
+            ['gold', 'silver'].forEach((type) => {
+                const cont = document.getElementById(type + '-tipsters-checkboxes');
+                if (!cont) return;
+                const sel = getGoldSilverList(type);
+                const cEl = document.getElementById(type + '-selected-count');
+                if (cEl) cEl.innerText = `${sel.length} attivi`;
+                cont.innerHTML = '';
+                existingTipsters.forEach(t => {
+                    const on = sel.includes(t);
+                    const label = document.createElement('label');
+                    const act = type === 'gold' ? 'bg-yellow-500/20 border-yellow-500/40 text-yellow-300 font-bold' : 'bg-slate-500/30 border-slate-400/50 text-slate-100 font-bold';
+                    label.className = `inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] cursor-pointer select-none transition ${on ? act : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'}`;
+                    label.innerHTML = `<input type="checkbox" ${on ? 'checked' : ''} onchange="toggleTipster('${type}', '${t.replace(/'/g, "\\'")}', this.checked)" class="cursor-pointer"><span>${t}</span>`;
+                    cont.appendChild(label);
+                });
             });
         }
 
@@ -2314,6 +2401,9 @@
                 return;
             }
 
+            const isGS = (channelType === 'gold' || channelType === 'silver');
+            const sendList = isGS ? getGoldSilverList(channelType) : null;
+            if (isGS) channelType = 'pure';   // Gold e Silver inviano sempre nel canale Pure (stesso flag anti-doppio invio)
             const chatId = channelType === 'pure' ? channelPure : channelFull;
             if (!chatId) {
                 alert(`Chat ID mancante per il canale ${channelType.toUpperCase()}.`);
@@ -2334,7 +2424,7 @@
             statusEl.innerText = "Invio in corso...";
 
             if (channelType === 'pure') {
-                const allowedPureTipsters = getPureSelectedTipsters();
+                const allowedPureTipsters = isGS ? sendList : getPureSelectedTipsters();
 
                 const toSend = pendings.filter(b => {
                     const norm = canonicalizeTipsterName(b.original_tipster);
@@ -2422,7 +2512,7 @@
 
                 persistBets(bets);
                 autoBackupMasterToGitHub();
-                statusEl.innerText = `Inviati ${sentCount} segnali di oggi ad All-Inclusive!`;
+                statusEl.innerText = `Inviati ${sentCount} segnali di oggi al canale Pure!`;
                 setTimeout(() => { statusEl.innerText = ""; }, 5000);
             }
         }
@@ -2916,7 +3006,7 @@
         }
 
         // ===== IMPOSTAZIONI SUL SERVER (Telegram, liste tipster): solo admin, non piu nel browser =====
-        const SERVER_SETTINGS = { telegram_config: TG_CONF_KEY, pure_tipsters: PURE_TIPSTERS_KEY, full_tipsters: FULL_TIPSTERS_KEY, tipster_registry: TIPSTER_REG_KEY };
+        const SERVER_SETTINGS = { telegram_config: TG_CONF_KEY, pure_tipsters: PURE_TIPSTERS_KEY, full_tipsters: FULL_TIPSTERS_KEY, gold_tipsters: GOLD_TIPSTERS_KEY, silver_tipsters: SILVER_TIPSTERS_KEY, tipster_registry: TIPSTER_REG_KEY };
 
         async function pushSetting(key, value) {
             if (!window.sb) return;
@@ -3899,6 +3989,12 @@
                 volEl.innerText = "Top Selezioni";
                 wrEl.innerText = "> 65.0% Target";
                 targetEl.innerText = "Piano 'Pure Signal'";
+            } else if (currentClusterMode === 'gold' || currentClusterMode === 'silver') {
+                const gl = getGoldSilverList(currentClusterMode);
+                chEl.innerText = gl.length > 0 ? gl.join(', ') : 'Nessun fornitore';
+                volEl.innerText = currentClusterMode === 'gold' ? 'Gold Selection' : 'Silver Selection';
+                wrEl.innerText = '-';
+                targetEl.innerText = 'Test combinazione (invio nel Pure)';
             } else if (currentClusterMode === 'elite') {
                 const fullTipsters = getFullSelectedTipsters();
                 chEl.innerText = fullTipsters.length > 0 ? fullTipsters.join(', ') : 'Canale All-Inclusive';
@@ -3923,6 +4019,9 @@
             if (currentClusterMode === 'pure') {
                 const allowedPure = getPureSelectedTipsters();
                 allBets = allBets.filter(b => allowedPure.includes(canonicalizeTipsterName(b.original_tipster)));
+            } else if (currentClusterMode === 'gold' || currentClusterMode === 'silver') {
+                const allowedGS = getGoldSilverList(currentClusterMode);
+                allBets = allBets.filter(b => allowedGS.includes(canonicalizeTipsterName(b.original_tipster)));
             } else if (currentClusterMode === 'elite') {
                 // "Full (All-Inclusive)": tutti i pronostici dei fornitori del cluster All-Inclusive
                 const allowedFull = getFullSelectedTipsters();
