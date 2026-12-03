@@ -1058,7 +1058,7 @@
         // ===== RICONOSCIMENTO FORNITORI (tollera spazi, maiuscole, trattini e piccoli errori di battitura) =====
         const BUILTIN_PROVIDERS = ['NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
             'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'ZCODE', 'BetExpBot', 'FootyStats', 'Infoland', 'Freak Elite VIP',
-            'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet'];
+            'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet'];
         let __provRegCache = null;
         function provKey(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
         function getProviderRegistry() {
@@ -1229,7 +1229,8 @@
             if (lower.includes('atmbet')) return 'AtmBetSignal';
             if (lower.includes('pronostici') || lower.includes('prono1')) return 'Pronostici1';
             if (lower.includes('calcioai') || lower.includes('calcio ai') || lower.includes('tipsterai')) return 'CalcioAI';
-            if (lower.includes('valuebet') || lower.includes('value bet')) return 'BetMines Valuebet';
+            if (/^(stats4\s*bets?\s*)?value\s*bet$/i.test(String(clean).trim())) return 'Stats4Bets ValueBet';   // fornitore a parte, non e BetMines
+            if ((lower.includes('valuebet') || lower.includes('value bet')) && lower.includes('betmines')) return 'BetMines Valuebet';
             if (lower.includes('betmines prematch') || lower.includes('prematch')) return 'BetMines PreMatch';
             if (lower.includes('betmines') || lower.includes('bet mines')) return 'BetMines';
             if (lower.includes('zcode')) return 'ZCODE';
