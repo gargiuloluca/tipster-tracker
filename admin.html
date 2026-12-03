@@ -718,7 +718,7 @@
                     </div>
                     <span id="mp-badge" class="text-[10px] font-mono text-fuchsia-300 shrink-0">-</span>
                 </div>
-                <div id="mp-body" class="space-y-3">
+                <div id="mp-body" class="space-y-3 hidden">
                     <div id="mp-msg" class="text-[11px] text-amber-300"></div>
                     <div class="flex gap-2">
                         <button type="button" onclick="mpMakeNow()" class="flex-1 px-3 py-2 rounded-lg bg-fuchsia-500 text-slate-950 text-xs font-extrabold">➕ Crea ora le multiple di oggi</button>
@@ -1033,7 +1033,7 @@
         // ===== RICONOSCIMENTO FORNITORI (tollera spazi, maiuscole, trattini e piccoli errori di battitura) =====
         const BUILTIN_PROVIDERS = ['NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
             'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'ZCODE', 'BetExpBot', 'FootyStats', 'Infoland', 'Freak Elite VIP',
-            'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score'];
+            'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet'];
         let __provRegCache = null;
         function provKey(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
         function getProviderRegistry() {
@@ -1086,6 +1086,7 @@
             return [t];
         }
         const SPLIT_PROVIDERS = ['Cartel Vip', 'CalcioAI', 'BetMines', 'Cassandra'];   // le loro doppie restano al Full, le singole vanno al Pure
+        const SPLIT_MAP = { 'DiamondVip': 'DiamondsBet' };                // multipla -> fornitore dove vanno le singole
         const SPLIT_MIN_ODD = 1.30;                                       // quota minima di ogni singola
         const SPLIT_FLAG = 'atmbet_split_migrated_v2';   // v2: aggiunto Cassandra (le singole gia spostate degli altri non si toccano: sono gia "... Singole")
 
@@ -1190,6 +1191,7 @@
             const lower = clean.toLowerCase().replace(/[-_.]/g, ' ').replace(/\s+/g, ' ').trim();
             const __reg = getProviderRegistry();
             const __k = provKey(clean);
+            if (__k === 'diamondvip' || __k === 'diamondsvip') return 'DiamondVip';           // multiple di DiamondVip (le singole vanno a DiamondsBet)
             if (__reg.aliases[__k]) return __reg.aliases[__k];                                   // unione decisa da te
             if (__reg.names.some(n => provKey(n) === __k)) return __reg.names.find(n => provKey(n) === __k);   // nome tenuto separato / aggiunto da te
 
@@ -3636,6 +3638,7 @@
             }
 
             let addedCount = 0;
+            const addedProviders = new Set();
             const splitStats = { made: 0, lowOdd: 0, noOdds: 0, mismatch: 0, dup: 0, names: new Set() };
             lines.forEach((line, idx) => {
                 if (line.includes('|')) {
@@ -3686,17 +3689,17 @@
                             tg_sent_pure: false,
                             tg_sent_full: false
                         });
-                        addedCount++;
+                        addedCount++; addedProviders.add(tipsterPart);
 
                         // Doppie di Cartel Vip / CalcioAI / BetMines: oltre alla doppia (Full) creo le singole come "<Fornitore> Singole" (Pure)
-                        if (SPLIT_PROVIDERS.includes(tipsterPart) && nLegs > 1) {
+                        if ((SPLIT_PROVIDERS.includes(tipsterPart) || SPLIT_MAP[tipsterPart]) && nLegs > 1) {
                             const lm = splitLegsStr(matchPart);
                             const lp = splitLegsStr(predPart);
                             const ll = splitLegsStr(leaguePart);
                             if (!legOdds) { splitStats.noOdds++; }
                             else if (lm.length !== legOdds.length || lp.length !== lm.length) { splitStats.mismatch++; }
                             else {
-                                const spName = tipsterPart + ' Singole';
+                                const spName = SPLIT_MAP[tipsterPart] || (tipsterPart + ' Singole');
                                 lm.forEach((m, i) => {
                                     if (legOdds[i] < SPLIT_MIN_ODD) { splitStats.lowOdd++; return; }
                                     if (adAlreadyHas(bets, datePart, m, lp[i], spName)) { splitStats.dup++; return; }
@@ -3723,6 +3726,9 @@
                     const pl = getPureSelectedTipsters();
                     const miss = [...splitStats.names].filter(n => !pl.includes(n));
                     if (miss.length) savePureSelectedTipsters([...pl, ...miss]);
+                    const fl = getFullSelectedTipsters();
+                    const missF = Object.keys(SPLIT_MAP).filter(n => addedProviders.has(n) && !fl.includes(n));
+                    if (missF.length) saveFullSelectedTipsters([...fl, ...missF]);   // la multipla DiamondVip va nel Full
                     splitMsg = `\n\nSingole create per il Pure: ${splitStats.made}` +
                         (splitStats.lowOdd ? ` · scartate sotto ${SPLIT_MIN_ODD.toFixed(2)}: ${splitStats.lowOdd}` : '') +
                         (splitStats.dup ? ` · gia presenti: ${splitStats.dup}` : '') +
@@ -4423,7 +4429,7 @@
         const PERIODS = [['all', 'Tutto'], ['30', 'Ultimi 30 gg'], ['7', 'Ultimi 7 gg']];
         const ORIGINS = [['all', 'Tutte'], ['auto', '🤖 Automatiche'], ['man', '✍️ Manuali (vecchie)']];
         const ESITI = [['all', 'Tutti'], ['WON', '✅ Vinte'], ['LOST', '❌ Perse'], ['PENDING', '⏳ In corso']];
-        let rows = [], period = 'all', origin = 'all', esito = 'all', openDays = {}, daysShown = 10;
+        let rows = [], period = 'all', origin = 'all', esito = 'all', openDays = {}, openMonths = {}, daysShown = 7;
 
         const dayKey = (d) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });   // YYYY-MM-DD, ora italiana
         const rowDay = (r) => (r.auto && r.auto_date ? String(r.auto_date).slice(0, 10) : dayKey(r.created_at));
@@ -4524,26 +4530,45 @@
             const keys = Object.keys(days).sort().reverse();
             let html = '';
             if (!keys.length) html = '<p class="text-[11px] text-slate-500">Nessuna multipla con questi filtri.</p>';
-            keys.slice(0, daysShown).forEach((k) => {
+            const prof = (list) => list.filter((r) => r.status === 'WON' || r.status === 'LOST').reduce((a, r) => a + Number(r.profit), 0);
+            const pcol = (v) => (v > 0 ? 'text-emerald-400' : (v < 0 ? 'text-rose-400' : 'text-slate-300'));
+            const dayHtml = (k) => {
                 const list = days[k].sort((a, b) => String(a.name).localeCompare(String(b.name)));
-                const profit = list.filter((r) => r.status === 'WON' || r.status === 'LOST').reduce((a, r) => a + Number(r.profit), 0);
-                const col = profit > 0 ? 'text-emerald-400' : (profit < 0 ? 'text-rose-400' : 'text-slate-300');
+                const profit = prof(list);
                 const open = !!openDays[k];
-                html += `<div class="border border-slate-800 rounded-xl overflow-hidden">
+                return `<div class="border border-slate-800 rounded-xl overflow-hidden">
                     <button type="button" onclick="mpDay('${k}')" class="w-full flex items-center justify-between gap-2 px-3 py-2 bg-slate-950/70 text-left">
                         <span class="text-xs font-bold text-white capitalize">${dayLabel(k)}</span>
-                        <span class="flex items-center gap-2 text-xs font-mono"><span>${list.map((r) => ICON[r.status]).join(' ')}</span><span class="${col} font-bold">${sgn(profit)}</span><span class="text-slate-500">${open ? '▾' : '▸'}</span></span>
+                        <span class="flex items-center gap-2 text-xs font-mono"><span>${list.map((r) => ICON[r.status]).join(' ')}</span><span class="${pcol(profit)} font-bold">${sgn(profit)}</span><span class="text-slate-500">${open ? '▲' : '▼'}</span></span>
                     </button>
                     ${open ? '<div class="p-2 space-y-2">' + list.map(card).join('') + '</div>' : ''}
                 </div>`;
+            };
+            // ultimi giorni: elenco normale; piu vecchi: raggruppati per mese (chiusi di default)
+            const recent = keys.slice(0, daysShown);
+            const older = keys.slice(daysShown);
+            recent.forEach((k) => { html += dayHtml(k); });
+            const months = {};
+            older.forEach((k) => { (months[k.slice(0, 7)] = months[k.slice(0, 7)] || []).push(k); });
+            Object.keys(months).sort().reverse().forEach((m) => {
+                const all = [].concat(...months[m].map((k) => days[k]));
+                const profit = prof(all);
+                const mo = !!openMonths[m];
+                const nm = new Date(m + '-01T12:00:00').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+                html += `<div class="border border-fuchsia-500/30 rounded-xl overflow-hidden">
+                    <button type="button" onclick="mpMonth('${m}')" class="w-full flex items-center justify-between gap-2 px-3 py-2 bg-fuchsia-500/5 text-left">
+                        <span class="text-xs font-bold text-fuchsia-200 capitalize">📁 ${nm}</span>
+                        <span class="flex items-center gap-2 text-[11px] font-mono"><span class="text-slate-400">${all.length} multiple</span><span class="${pcol(profit)} font-bold">${sgn(profit)}</span><span class="text-slate-500">${mo ? '▲' : '▼'}</span></span>
+                    </button>
+                    ${mo ? '<div class="p-2 space-y-2">' + months[m].map(dayHtml).join('') + '</div>' : ''}
+                </div>`;
             });
-            if (keys.length > daysShown) html += `<button type="button" onclick="mpMore()" class="w-full text-[11px] text-fuchsia-300 border border-slate-700 rounded-lg py-1.5">Mostra altri giorni (${keys.length - daysShown})</button>`;
             $('mp-list').innerHTML = html;
         }
 
         async function load() {
             if (!window.sb) return false;
-            const { data, error } = await window.sb.from('multiples').select('*').order('created_at', { ascending: false });
+            const { data, error } = await window.sb.from('multiples').select('*').order('created_at', { ascending: false }).limit(5000);
             if (error) {
                 setMsg(/relation|does not exist|schema cache/i.test(error.message || '')
                     ? 'Tabella non trovata: esegui 06_multiples.sql e 14_auto_multiples.sql nel SQL Editor di Supabase.' : 'Errore di caricamento: ' + error.message);
@@ -4585,11 +4610,12 @@
             rows = rows.filter((x) => x.id !== id);
             render();
         };
-        window.mpPeriod = function (k) { period = k; daysShown = 10; render(); };
-        window.mpOrigin = function (k) { origin = k; daysShown = 10; render(); };
-        window.mpEsito = function (k) { esito = k; daysShown = 10; render(); };
+        window.mpPeriod = function (k) { period = k; daysShown = 7; render(); };
+        window.mpOrigin = function (k) { origin = k; daysShown = 7; render(); };
+        window.mpEsito = function (k) { esito = k; daysShown = 7; render(); };
         window.mpDay = function (k) { openDays[k] = !openDays[k]; render(); };
-        window.mpMore = function () { daysShown += 10; render(); };
+        window.mpMonth = function (m) { openMonths[m] = !openMonths[m]; render(); };
+        window.mpMore = function () { daysShown += 7; render(); };
 
         window.__mp = { stats, rowDay, render, setRows: (r) => { rows = r; } };   // per i test
 
