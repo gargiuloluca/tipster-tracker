@@ -637,6 +637,12 @@
                             <button type="button" onclick="dispatchDailyReport('pure')" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold px-3 py-2 rounded-xl transition flex items-center justify-center gap-1.5">
                                 <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i> Resoconto PURE
                             </button>
+                            <button type="button" onclick="dispatchDailyReport('gold')" class="bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-300 border border-yellow-500/40 text-xs font-bold px-3 py-2 rounded-xl transition flex items-center justify-center gap-1.5">
+                                <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i> Resoconto Gold
+                            </button>
+                            <button type="button" onclick="dispatchDailyReport('silver')" class="bg-slate-400/20 hover:bg-slate-400/30 text-slate-200 border border-slate-400/40 text-xs font-bold px-3 py-2 rounded-xl transition flex items-center justify-center gap-1.5">
+                                <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i> Resoconto Silver
+                            </button>
                             <button type="button" onclick="dispatchDailyReport('full')" class="bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/40 text-xs font-bold px-3 py-2 rounded-xl transition flex items-center justify-center gap-1.5">
                                 <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i> Resoconto All-Inc.
                             </button>
@@ -727,25 +733,35 @@
                         <button type="button" onclick="mpSyncNow()" class="px-3 py-2 rounded-lg border border-slate-600 text-slate-200 text-xs font-bold">🔄 Aggiorna</button>
                     </div>
 
-                    <div class="bg-slate-950/70 border border-fuchsia-500/30 rounded-xl p-3 space-y-2">
-                        <div class="text-[11px] text-fuchsia-200 font-bold">✍️ Inserisci multipla a mano</div>
+                    <details class="bg-slate-950/70 border border-fuchsia-500/30 rounded-xl p-3">
+                      <summary class="text-[11px] text-fuchsia-200 font-bold cursor-pointer select-none">✍️ Inserisci multipla a mano</summary>
+                      <div class="space-y-2 pt-2">
                         <textarea id="mp-input" rows="3" placeholder="DATA | PARTITE (separate da /) | ESITI (separati da /) | QUOTE singole (1.50 / 1.63) | FORNITORE | CAMPIONATI" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-[11px] text-white font-mono"></textarea>
                         <button type="button" onclick="mpInsert()" class="w-full px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-extrabold">Inserisci multipla</button>
                         <p class="text-[10px] text-slate-500">Stesso formato del parser. Con DiamondVip la multipla resta DiamondVip e le singole vanno su DiamondsBet; i risultati si aggiornano da soli quando le singole sono chiuse.</p>
-                    </div>
+                      </div>
+                    </details>
 
                     <div class="text-[11px] text-slate-400 font-bold">📅 Oggi</div>
                     <div id="mp-today" class="space-y-2"></div>
 
-                    <div class="pt-1 text-[11px] text-slate-400 font-bold">📊 Risultati</div>
+                    <details class="bg-slate-950/40 border border-slate-800 rounded-xl p-3">
+                    <summary class="text-[11px] text-slate-300 font-bold cursor-pointer select-none">📊 Risultati e confronto strategie</summary>
+                    <div class="space-y-3 pt-2">
                     <div class="flex gap-1 overflow-x-auto text-[10px]" id="mp-filters"></div>
                     <div id="mp-kpi" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono"></div>
                     <div id="mp-legstats" class="text-[10px] text-slate-400"></div>
                     <div id="mp-strat" class="space-y-1"></div>
+                    </div>
+                    </details>
 
-                    <div class="pt-1 text-[11px] text-slate-400 font-bold">📚 Storico per giorno (tocca un giorno per aprirlo)</div>
+                    <details class="bg-slate-950/40 border border-slate-800 rounded-xl p-3">
+                    <summary class="text-[11px] text-slate-300 font-bold cursor-pointer select-none">📚 Storico per giorno e per mese</summary>
+                    <div class="space-y-2 pt-2">
                     <div class="flex gap-1 overflow-x-auto text-[10px]" id="mp-esito"></div>
                     <div id="mp-list" class="space-y-2"></div>
+                    </div>
+                    </details>
                 </div>
             </section>
 
@@ -2574,6 +2590,9 @@
                 return;
             }
 
+            const isGSr = (channelType === 'gold' || channelType === 'silver');
+            const gsList = isGSr ? getGoldSilverList(channelType) : null;
+            if (isGSr) channelType = 'pure';   // Gold e Silver: il resoconto va sempre nel canale Pure
             const chatId = channelType === 'pure' ? channelPure : channelFull;
             if (!chatId) {
                 alert(`Chat ID mancante per il canale ${channelType.toUpperCase()}.`);
@@ -2589,7 +2608,9 @@
                 if (!isResolved || bDate !== todayStr) return false;
 
                 const normTipster = canonicalizeTipsterName(b.original_tipster);
-                if (channelType === 'pure') {
+                if (isGSr) {
+                    return gsList.includes(normTipster) && b.tg_sent_pure === true;   // solo quanto e stato davvero inviato con quella configurazione
+                } else if (channelType === 'pure') {
                     return getPureSelectedTipsters().includes(normTipster);
                 } else {
                     return getFullSelectedTipsters().includes(normTipster);
