@@ -1112,7 +1112,8 @@
         }
         const SPLIT_PROVIDERS = ['Cartel Vip', 'CalcioAI', 'BetMines', 'Cassandra'];   // le loro doppie restano al Full, le singole vanno al Pure
         const SPLIT_MAP = { 'DiamondVip': 'DiamondsBet' };                // multipla -> fornitore dove vanno le singole
-        const SPLIT_MIN_ODD = 1.30;                                       // quota minima di ogni singola
+        const SPLIT_MIN_ODD = 1.40;                                       // quota minima di ogni singola
+        const MIN_ODD_ACCEPT = 1.40;                                      // quota minima accettata all'inserimento
         const SPLIT_FLAG = 'atmbet_split_migrated_v2';   // v2: aggiunto Cassandra (le singole gia spostate degli altri non si toccano: sono gia "... Singole")
 
         // Ripristino: una partita che non e ancora iniziata non puo essere vinta/persa. Rimette "in corso" gli esiti segnati per errore.
@@ -3695,7 +3696,7 @@
                         let tipsterPart = canonicalizeTipsterName(parts[4]);
                         const leaguePart = parts[5] || 'Generale';
 
-                        if (oddsPart < 1.30) return;
+                        if (oddsPart < MIN_ODD_ACCEPT) { splitStats.lowOdd++; return; }
 
                         if (tipsterPart.toLowerCase().includes('betmines') && !tipsterPart.toLowerCase().includes('valuebet') && !/ singole$/i.test(tipsterPart)) {
                             tipsterPart = nLegs > 1 ? 'BetMines' : 'BetMines PreMatch';
