@@ -765,36 +765,6 @@
                 </div>
             </section>
 
-            <!-- FILTRO SUPERFOGLIO (backtest) - solo admin -->
-            <section id="sfc-section" class="bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/20 border border-cyan-500/30 rounded-2xl p-3.5 sm:p-5 shadow-xl space-y-3">
-                <div class="flex items-center justify-between gap-2 cursor-pointer" onclick="document.getElementById('sfc-body').classList.toggle('hidden')">
-                    <div>
-                        <h2 class="text-xs sm:text-sm font-bold text-white">🔎 Filtro SuperFoglio (backtest)</h2>
-                        <p class="text-[10px] text-slate-400">Dopo l'analisi delle 11:15 ogni pronostico manuale riceve una conferma verde, gialla o rossa · solo osservazione, non blocca nulla · tocca per aprire o chiudere</p>
-                    </div>
-                    <span id="sfc-badge" class="text-[10px] font-mono text-cyan-300 shrink-0">-</span>
-                </div>
-                <div id="sfc-body" class="space-y-3 hidden">
-                    <div id="sfc-msg" class="text-[11px] text-amber-300"></div>
-                    <div class="flex gap-2">
-                        <button type="button" onclick="sfcLoad()" class="px-3 py-2 rounded-lg border border-slate-600 text-slate-200 text-xs font-bold">🔄 Aggiorna</button>
-                    </div>
-                    <div class="text-[11px] text-slate-400 font-bold">📅 Oggi</div>
-                    <div id="sfc-today" class="space-y-1.5"></div>
-                    <details class="bg-slate-950/40 border border-slate-800 rounded-xl p-3" open>
-                        <summary class="text-[11px] text-slate-300 font-bold cursor-pointer select-none">📊 Confronto: cosa è successo alle giocate</summary>
-                        <div class="space-y-2 pt-2">
-                            <div id="sfc-kpi" class="space-y-1"></div>
-                            <div id="sfc-note" class="text-[10px] text-slate-400"></div>
-                        </div>
-                    </details>
-                    <details class="bg-slate-950/40 border border-slate-800 rounded-xl p-3">
-                        <summary class="text-[11px] text-slate-300 font-bold cursor-pointer select-none">🟢 Storico delle giocate che il filtro seleziona (verdi)</summary>
-                        <div id="sfc-green" class="space-y-1 pt-2"></div>
-                    </details>
-                </div>
-            </section>
-
             <section id="fix-card" class="bg-slate-900 border border-rose-500/30 rounded-2xl p-3.5 space-y-2">
                 <div class="text-xs font-bold text-white">🛠️ Ripristina esiti segnati per errore</div>
                 <p class="text-[10px] text-slate-400">Cerca le giocate segnate vinte/perse la cui partita non e ancora iniziata e le rimette "in corso". Ti mostro l'elenco e chiedo conferma.</p>
@@ -4720,98 +4690,6 @@
                 tries++;
                 if (window.sb) { clearInterval(t); await load(); setInterval(load, 300000); } else if (tries > 40) { clearInterval(t); }
             }, 500);
-        });
-    })();
-    </script>
-
-    <script>
-    // ===== FILTRO SUPERFOGLIO (backtest): legge sf_conferme e le confronta con le giocate del tracker =====
-    (function () {
-        const $ = (id) => document.getElementById(id);
-        const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        const COL = { VERDE: ['🟢', 'text-emerald-300', 'bg-emerald-500/15 border-emerald-500/40'], GIALLO: ['🟡', 'text-amber-300', 'bg-amber-500/15 border-amber-500/40'],
-                      ROSSO: ['🔴', 'text-rose-300', 'bg-rose-500/15 border-rose-500/40'] };
-        const GREY = ['⚪', 'text-slate-400', 'bg-slate-500/15 border-slate-500/40'];
-        const LABEL = { VERDE: 'Verde', GIALLO: 'Giallo', ROSSO: 'Rosso', NON_TROVATA: 'Non trovata', NON_VALUTABILE: 'Non valutabile', NON_VERIFICABILE: 'Non verificabile', NON_VERIFICATA: 'Non verificata' };
-        let conf = [];
-        const sgn = (v) => (v > 0 ? '+' : '') + v.toFixed(2) + 'u';
-        const todayIt = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
-        function betsById() {
-            const m = {};
-            try { (typeof loadAllBets === 'function' ? loadAllBets() : []).forEach((b) => { m[String(b.id)] = b; }); } catch (e) { /* ignora */ }
-            return m;
-        }
-        function res(b) {      // profitto a stake fisso 1u
-            if (!b) return null;
-            if (b.status === 'won') return Number(b.odds) - 1;
-            if (b.status === 'lost') return -1;
-            return null;
-        }
-        function render() {
-            const B = betsById();
-            const today = todayIt();
-            const rowsT = conf.filter((c) => c.day === today);
-            $('sfc-badge').textContent = rowsT.length ? `oggi ${rowsT.filter((c) => c.verdict === 'VERDE').length} verdi su ${rowsT.length}` : (conf.length ? 'nessun controllo oggi' : '-');
-            $('sfc-today').innerHTML = rowsT.length ? rowsT.map((c) => {
-                const b = B[c.bet_id] || {}; const k = COL[c.verdict] || GREY;
-                return `<div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2 flex items-start gap-2">
-                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${k[2]} ${k[1]} shrink-0">${k[0]} ${esc(LABEL[c.verdict] || c.verdict)}</span>
-                    <div class="min-w-0"><div class="text-[11px] text-white font-bold truncate">${esc(b.match_name || c.sf_match || c.bet_id)} <span class="text-slate-400 font-normal">· ${esc(b.prediction || c.markets || '')}${b.odds ? ' @ ' + Number(b.odds).toFixed(2) : ''}</span></div>
-                    <div class="text-[10px] text-slate-500">${esc(c.tipster || b.original_tipster || '')}${c.reason ? ' · ' + esc(c.reason) : ''}</div></div></div>`;
-            }).join('') : '<p class="text-[11px] text-slate-500">Nessun controllo per oggi: arriva dopo l\'analisi delle 11:15.</p>';
-
-            // confronto per verdetto
-            const groups = {};
-            conf.forEach((c) => {
-                const b = B[c.bet_id]; const g = (groups[c.verdict] = groups[c.verdict] || { n: 0, closed: 0, won: 0, profit: 0 });
-                g.n++;
-                const r = res(b);
-                if (r !== null) { g.closed++; g.profit += r; if (b.status === 'won') g.won++; }
-            });
-            const all = { n: 0, closed: 0, won: 0, profit: 0 };
-            Object.keys(groups).filter((k) => COL[k]).forEach((k) => { const g = groups[k]; all.n += g.n; all.closed += g.closed; all.won += g.won; all.profit += g.profit; });
-            const line = (name, g, k) => {
-                const roi = g.closed ? (100 * g.profit / g.closed) : null;
-                return `<div class="flex items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 rounded-lg px-2.5 py-2 text-[11px] font-mono">
-                    <span class="font-bold ${k[1]}">${k[0]} ${esc(name)}</span>
-                    <span class="text-slate-300">${g.n} giocate · ${g.closed} chiuse · ${g.won} vinte${g.closed ? ' (' + (100 * g.won / g.closed).toFixed(0) + '%)' : ''}</span>
-                    <span class="${g.profit >= 0 ? 'text-emerald-300' : 'text-rose-300'} font-bold">${g.closed ? sgn(g.profit) + ' · ' + roi.toFixed(0) + '%' : '-'}</span></div>`;
-            };
-            let h = '';
-            if (all.n) h += line('Tutte le controllate', all, ['📋', 'text-slate-200']);
-            ['VERDE', 'GIALLO', 'ROSSO'].forEach((k) => { if (groups[k]) h += line(LABEL[k], groups[k], COL[k]); });
-            const other = Object.keys(groups).filter((k) => !COL[k]).reduce((a, k) => a + groups[k].n, 0);
-            if (other) h += `<div class="text-[10px] text-slate-500">Non verificabili (partita non trovata, pronostico non gestito, dati mancanti): ${other}</div>`;
-            $('sfc-kpi').innerHTML = h || '<p class="text-[11px] text-slate-500">Ancora nessun dato: il filtro comincia a raccogliere dalla prossima analisi.</p>';
-            $('sfc-note').textContent = all.closed < 100
-                ? `Giocate chiuse controllate: ${all.closed}. Servono almeno 100 chiuse nel gruppo verde per giudicare il filtro: con meno, il caso pesa moltissimo. Stake fisso 1u.`
-                : 'Stake fisso 1u. Confronta la resa dei verdi con quella di tutte le controllate.';
-
-            const greens = conf.filter((c) => c.verdict === 'VERDE').sort((a, b) => String(b.day).localeCompare(String(a.day))).slice(0, 80);
-            $('sfc-green').innerHTML = greens.length ? greens.map((c) => {
-                const b = B[c.bet_id] || {}; const r = res(b);
-                const ic = b.status === 'won' ? '✅' : (b.status === 'lost' ? '❌' : (b.status === 'void' ? '➖' : '⏳'));
-                return `<div class="flex items-center justify-between gap-2 text-[11px] border-b border-slate-800/60 py-1"><span class="text-slate-500 font-mono shrink-0">${esc(String(c.day).slice(5))}</span>
-                    <span class="min-w-0 truncate text-slate-200">${esc(b.match_name || c.sf_match || c.bet_id)} <span class="text-slate-500">· ${esc(b.prediction || c.markets || '')}${b.odds ? ' @ ' + Number(b.odds).toFixed(2) : ''}</span></span>
-                    <span class="font-mono shrink-0">${ic} ${r === null ? '' : sgn(r)}</span></div>`;
-            }).join('') : '<p class="text-[11px] text-slate-500">Nessuna giocata verde ancora.</p>';
-        }
-        window.sfcLoad = async function () {
-            if (!window.sb) { $('sfc-msg').textContent = 'Accesso non pronto: ricarica la pagina.'; return false; }
-            const { data, error } = await window.sb.from('sf_conferme').select('*').order('day', { ascending: false }).limit(5000);
-            if (error) {
-                $('sfc-msg').textContent = /relation|does not exist|schema cache/i.test(error.message || '')
-                    ? 'Tabella non trovata: esegui 17_filtro_superfoglio.sql nel SQL Editor di Supabase.' : 'Errore di caricamento: ' + error.message;
-                return false;
-            }
-            $('sfc-msg').textContent = ''; conf = data || []; render(); return true;
-        };
-        document.addEventListener('DOMContentLoaded', () => {
-            let tries = 0;
-            const t = setInterval(async () => {
-                tries++;
-                if (window.sb) { clearInterval(t); await window.sfcLoad(); setInterval(window.sfcLoad, 300000); } else if (tries > 40) { clearInterval(t); }
-            }, 700);
         });
     })();
     </script>
