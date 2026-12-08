@@ -480,5 +480,9 @@
   "idx_free_pick": "Seleção gratuita do dia",
   "idx_free_login": "Regista-te gratuitamente para ver a seleção",
   "idx_free_login_btn": "Entrar ou registar",
-  "idx_free_active": "Seleção gratuita"
+  "idx_free_active": "Seleção gratuita",
+  "dsh_play_amount": "Aposte",
+  "dsh_min_odds": "Odd mínima",
+  "auth_secure_note": "AtmBet © 2026. Acesso seguro com conta pessoal.",
+  "partner_footer": "AtmBet Partner Network © 2026. Transparência e afiliações certificadas."
 }
