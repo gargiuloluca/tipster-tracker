@@ -2357,13 +2357,15 @@
             return ms.map((m, i) => ({ match: m, pick: lab[ps[i].toUpperCase()] || ps[i], league: ls.length === ms.length ? ls[i] : (ls.length === 1 ? ls[0] : '') }));
         }
         // index = numero nell'elenco (messaggio con piu' segnali); index null = segnale singolo inviato da solo
+        // quota minima: sotto questa soglia il valore e' troppo basso (margine 3% sulle singole, 5% sulle multiple)
+        function minOddsOf(odd, multi) { const o = parseFloat(odd); if (!(o > 1)) return null; return Math.max(1.01, Math.floor(o * (multi ? 0.95 : 0.97) * 100) / 100).toFixed(2); }
         function buildSignalBlock(b, signature, index) {
             const odd = parseFloat(b.odds).toFixed(2);
             const stake = (Number(b.stake) || 1).toFixed(1);
             const legs = splitMultiLegs(b);
             if (!legs) {
                 const head = index != null ? `${index}. ${tgEsc(b.match_name)}` : `⚽ ${tgEsc(b.match_name)}`;
-                return `<b>${head}</b>\n🏆 ${tgEsc(b.league)} | 🤖 <code>${signature}</code>\n🎯 Pronostico: <b>${tgEsc(b.prediction)}</b> @ <b>${odd}</b>\n📊 Stake: <b>${stake}u</b>\n\n`;
+                return `<b>${head}</b>\n🏆 ${tgEsc(b.league)} | 🤖 <code>${signature}</code>\n🎯 Pronostico: <b>${tgEsc(b.prediction)}</b> @ <b>${odd}</b>\n${minOddsOf(b.odds, false) ? `🔻 Quota minima: <b>${minOddsOf(b.odds, false)}</b>\n` : ''}📊 Stake: <b>${stake}u</b>\n\n`;
             }
             const nums = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
             let t = `<b>${index != null ? index + '. ' : ''}🎰 MULTIPLA · ${legs.length} selezioni</b>\n\n`;
@@ -2373,7 +2375,7 @@
                 if (l.league) t += `🏆 <i>${tgEsc(l.league)}</i>\n`;
                 t += `\n`;
             });
-            t += `💰 Quota totale: <b>${odd}</b>\n📊 Stake: <b>${stake}u</b> | 🤖 <code>${signature}</code>\n⚠️ <i>Vince solo se tutte le selezioni sono vincenti.</i>\n\n`;
+            t += `💰 Quota totale: <b>${odd}</b>\n${minOddsOf(b.odds, true) ? `🔻 Quota minima: <b>${minOddsOf(b.odds, true)}</b>\n` : ''}📊 Stake: <b>${stake}u</b> | 🤖 <code>${signature}</code>\n⚠️ <i>Vince solo se tutte le selezioni sono vincenti.</i>\n\n`;
             return t;
         }
         // raggruppa i segnali in messaggi che non superano il limite di Telegram (4096 caratteri)
