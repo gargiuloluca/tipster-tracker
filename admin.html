@@ -1058,7 +1058,7 @@
         // ===== RICONOSCIMENTO FORNITORI (tollera spazi, maiuscole, trattini e piccoli errori di battitura) =====
         const BUILTIN_PROVIDERS = ['NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
             'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'ZCODE', 'BetExpBot', 'FootyStats', 'Infoland', 'Freak Elite VIP',
-            'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet'];
+            'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet', 'Consenso Zcode', 'ScanMoney Zcode'];
         let __provRegCache = null;
         function provKey(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
         function getProviderRegistry() {
@@ -1223,6 +1223,8 @@
 
             if (lower.includes('nerdytips') || lower.includes('nerdy tips')) return 'NerdyTips';
             if (lower.includes('upper90') || lower.includes('upper 90')) return 'Upper90';
+            if (lower.includes('consenso') && lower.includes('zcode')) return 'Consenso Zcode';   // fornitore a parte, non e ZCODE
+            if (lower.includes('scanmoney') || lower.includes('scan money')) return 'ScanMoney Zcode';   // fornitore a parte, non e ZCODE
             if (lower.includes('zcodeai') || lower.includes('zcode ai')) return 'ZcodeAi';
             if (lower.includes('il presidente')) return 'Il presidente';
             if (lower.includes('xg')) return 'AtmBetSignal XG';
@@ -4201,7 +4203,7 @@
             const list = [
                 'AtmBetSignal', 'AtmBet Safe', 'AtmBetSignal XG', 'Il presidente', 'Upper90', 'ZcodeAi', 'Pronostici1', 'CalcioAI',
                 'BetMines', 'BetMines PreMatch', 'BetMines Valuebet', 'ZCODE', 'BetExpBot',
-                'FootyStats', 'Infoland', 'Freak Elite VIP', 'Stats4bets bollamaker', 'Stats4Bets Automatibet'
+                'FootyStats', 'Infoland', 'Freak Elite VIP', 'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'Consenso Zcode', 'ScanMoney Zcode'
             ];
             let html = list.map(t => `<option value="${t}" ${selectedTipster === t ? 'selected' : ''}>${t}</option>`).join('');
             if (!list.includes(selectedTipster) && selectedTipster) {
