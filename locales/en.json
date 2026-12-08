@@ -480,5 +480,9 @@
   "idx_free_pick": "Free selection of the day",
   "idx_free_login": "Sign up for free to see the selection",
   "idx_free_login_btn": "Log in or sign up",
-  "idx_free_active": "Free selection"
+  "idx_free_active": "Free selection",
+  "dsh_play_amount": "Play",
+  "dsh_min_odds": "Minimum odds",
+  "auth_secure_note": "AtmBet © 2026. Secure access with a personal account.",
+  "partner_footer": "AtmBet Partner Network © 2026. Certified Transparency and Affiliations."
 }
