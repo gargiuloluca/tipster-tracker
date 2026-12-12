@@ -1114,7 +1114,7 @@
             if (/\bvs\b[^/]*\/[^/]*\bvs\b/i.test(t)) return t.split('/').map(x => x.trim());
             return [t];
         }
-        const SPLIT_PROVIDERS = ['Cartel Vip', 'CalcioAI', 'BetMines', 'Cassandra'];   // le loro doppie restano al Full, le singole vanno al Pure
+        const SPLIT_PROVIDERS = ['BetMines', 'Cassandra'];   // le loro doppie restano al Full, le singole vanno al Pure (Cartel Vip e CalcioAI: niente singole automatiche)
         const SPLIT_MAP = { 'DiamondVip': 'DiamondsBet' };                // multipla -> fornitore dove vanno le singole
         const SPLIT_MIN_ODD = 1.36;                                       // quota minima di ogni singola
         const MIN_ODD_ACCEPT = 1.36;                                      // quota minima accettata all'inserimento
