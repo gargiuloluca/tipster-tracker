@@ -79,6 +79,10 @@
             background-color: rgba(244, 63, 94, 0.08) !important;
             border-left: 4px solid #f43f5e !important;
         }
+        .row-void {
+            background-color: rgba(245, 158, 11, 0.10) !important;
+            border-left: 4px solid #f59e0b !important;
+        }
         .row-pending {
             border-left: 4px solid #475569 !important;
         }
@@ -4388,10 +4392,10 @@
                     let badge = bet.status === 'won'
                         ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">VINTA</span>'
                         : (bet.status === 'lost'
-                            ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-rose-500/20 text-rose-400 border border-emerald-500/30">PERSA</span>'
-                            : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-emerald-500/30">VOID</span>');
+                            ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-rose-500/20 text-rose-400 border border-rose-500/30">PERSA</span>'
+                            : '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-amber-500/20 text-amber-400 border border-amber-500/30">VOID</span>');
                     
-                    rowClass = bet.status === 'won' ? "row-won" : (bet.status === 'lost' ? "row-lost" : "");
+                    rowClass = bet.status === 'won' ? "row-won" : (bet.status === 'lost' ? "row-lost" : (bet.status === 'void' ? "row-void" : ""));
 
                     statusControlHtml = `
                         <div class="flex items-center gap-1.5 whitespace-nowrap">
