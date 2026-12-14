@@ -3785,7 +3785,7 @@
                             match_name: matchPart,
                             league: leaguePart,
                             original_tipster: tipsterPart,
-                            market: nLegs > 1 ? 'Multipla' : '1X2 / Mercato',
+                            market: nLegs > 1 ? 'Multipla' : (nums.length ? '1X2 / Mercato' : '1X2 / Mercato · quota N/D'),   // quota N/D: la riempie il controllo data e ora
                             prediction: predPart,
                             odds: oddsPart,
                             stake: 1.0,
