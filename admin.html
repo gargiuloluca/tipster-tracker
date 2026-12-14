@@ -780,6 +780,11 @@
                 <p class="text-[10px] text-slate-400">Stesso fornitore, stesso giorno, stessa partita (anche scritta in modo diverso) e stesso pronostico: ne resta una sola. Si tiene quella gia inviata, poi quella conclusa, poi quella pubblicata. Le doppie e i pronostici di fornitori diversi non si toccano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
                 <button type="button" onclick="dedupeSameProvider()" class="w-full px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold">Controlla doppioni</button>
             </section>
+            <section id="qs-card" class="bg-slate-900 border border-sky-500/30 rounded-2xl p-3.5 space-y-2">
+                <div class="text-xs font-bold text-white">🎯 Sposta gli Under 1.5 BetMines su qs-bm21</div>
+                <p class="text-[10px] text-slate-400">Le singole BetMines con Under 1.5 (tempo pieno) gia nello storico passano al fornitore "qs-bm21". Esiti e quote restano uguali, le multiple non si toccano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
+                <button type="button" onclick="qsMigrate()" class="w-full px-3 py-2 rounded-lg bg-sky-500 text-slate-950 text-xs font-extrabold">Controlla e sposta</button>
+            </section>
             <!-- SPOSTAMENTO UNA TANTUM DELLE SINGOLE GIA INSERITE (si nasconde da sola dopo l'uso) -->
             <section id="split-card" class="hidden bg-slate-900 border border-cyan-500/30 rounded-2xl p-3.5 space-y-2">
                 <div class="text-xs font-bold text-white">🔀 Sposta nel Pure le singole gia inserite (una volta sola)</div>
@@ -1065,7 +1070,7 @@
 
         // ===== RICONOSCIMENTO FORNITORI (tollera spazi, maiuscole, trattini e piccoli errori di battitura) =====
         const BUILTIN_PROVIDERS = ['NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
-            'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'ZCODE', 'BetExpBot', 'FootyStats', 'FootyStats Over', 'FootyStats Home', 'Infoland', 'Freak Elite VIP',
+            'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'qs-bm21', 'ZCODE', 'BetExpBot', 'FootyStats', 'FootyStats Over', 'FootyStats Home', 'Infoland', 'Freak Elite VIP',
             'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet', 'Consenso Zcode', 'ScanMoney Zcode'];
         let __provRegCache = null;
         function provKey(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
@@ -1109,6 +1114,39 @@
                 if (dd <= lim) { if (dd < bd) { best = name; bd = dd; tie = false; } else if (dd === bd && name !== best) tie = true; }
             }
             return (best && !tie) ? best : null;
+        }
+
+        // Strategia qs-bm21: tutte le singole BetMines con Under 1.5 (full time) diventano il fornitore "qs-bm21".
+        function isBetminesName(n) { return /^betmines/i.test(String(n || '').trim()); }
+        function isUnder15(pred) {
+            const p = String(pred || '').toLowerCase().replace(/\s+/g, ' ').trim();
+            if (!/\bunder\b|\bu\s?1[.,]5/.test(p) || !/1[.,]5/.test(p)) return false;
+            if (/\bht\b|\b1t\b|\b2t\b|primo tempo|secondo tempo|1st|2nd|half|team|casa|trasferta|home|away|\bcorner|card|cartell/.test(p)) return false;
+            return !/\b(?:2|3|4)[.,]5\b|\b0[.,]5\b/.test(p);
+        }
+        function qsMigrate() {
+            const bets = loadAllBets();
+            const todo = [], byProv = {}, odd = {};
+            bets.forEach(b => {
+                const t = canonicalizeTipsterName(b.original_tipster);
+                if (!isBetminesName(t) || splitLegsStr(b.match_name).length > 1) return;
+                if (isUnder15(b.prediction)) { todo.push(b); byProv[t] = (byProv[t] || 0) + 1; }
+                else if (/\bunder\b/i.test(String(b.prediction))) { const k = String(b.prediction).trim(); odd[k] = (odd[k] || 0) + 1; }
+            });
+            if (!todo.length) { alert('Nessun Under 1.5 BetMines da spostare.'); return; }
+            const fin = todo.filter(b => ['won', 'lost', 'void'].includes(String(b.status).toLowerCase())).length;
+            const oddTxt = Object.entries(odd).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `"${k}" (${n})`).join(', ');
+            if (!confirm(`Under 1.5 BetMines da spostare su "qs-bm21": ${todo.length} (di cui ${fin} gia chiusi)\n\nDa dove arrivano: ${Object.entries(byProv).map(([k, n]) => k + ' ' + n).join(' · ')}` + (oddTxt ? `\n\nRestano dove sono (altri Under): ${oddTxt}` : '') + `\n\nEsiti e quote non cambiano. Le multiple non si toccano. Fai prima un Backup Completo. Procedo?`)) return;
+            const srcs = Object.keys(byProv);
+            todo.forEach(b => { b.original_tipster = 'qs-bm21'; });
+            const reg = getProviderRegistry();
+            if (!reg.byKey[provKey('qs-bm21')]) saveProviderRegistry({ names: [...reg.names, 'qs-bm21'], aliases: reg.aliases });
+            persistBets(bets);
+            const pl = getPureSelectedTipsters(), fl = getFullSelectedTipsters();
+            if (srcs.some(n => pl.includes(n))) savePureSelectedTipsters([...new Set([...pl, 'qs-bm21'])]);
+            if (srcs.some(n => fl.includes(n))) saveFullSelectedTipsters([...new Set([...fl, 'qs-bm21'])]);
+            alert(`Fatto: ${todo.length} giocate spostate su qs-bm21.`);
+            renderDashboard();
         }
 
         // FootyStats diviso in due fornitori: Over (mercato goal Over) e Home (vittoria casa). Altri esiti restano "FootyStats".
@@ -1237,6 +1275,7 @@
             if (__reg.aliases[__k]) return __reg.aliases[__k];                                   // unione decisa da te
             if (__reg.names.some(n => provKey(n) === __k)) return __reg.names.find(n => provKey(n) === __k);   // nome tenuto separato / aggiunto da te
 
+            if (/qs\s*bm\s*21/.test(lower.replace(/[^a-z0-9]+/g, ' '))) return 'qs-bm21';   // strategia BetMines: fornitore a parte
             if (lower.includes('nerdytips') || lower.includes('nerdy tips')) return 'NerdyTips';
             if (lower.includes('upper90') || lower.includes('upper 90')) return 'Upper90';
             if (lower.includes('consenso') && lower.includes('zcode')) return 'Consenso Zcode';   // fornitore a parte, non e ZCODE
@@ -3763,6 +3802,7 @@
                         if (tipsterPart.toLowerCase().includes('betmines') && !tipsterPart.toLowerCase().includes('valuebet') && !/ singole$/i.test(tipsterPart)) {
                             tipsterPart = nLegs > 1 ? 'BetMines' : 'BetMines PreMatch';
                         }
+                        if (nLegs === 1 && isBetminesName(tipsterPart) && isUnder15(predPart)) tipsterPart = 'qs-bm21';   // strategia qs-bm21: gli Under 1.5 BetMines
 
                         const __dupe = nLegs > 1
                             ? bets.some(b => b.match_name.toLowerCase() === matchPart.toLowerCase() && adPick(b.prediction) === adPick(predPart) && adDay(b) === adDay({ event_date: datePart }) && canonicalizeTipsterName(b.original_tipster) === tipsterPart)
@@ -4262,7 +4302,7 @@
         function getTipsterOptionsHtml(selectedTipster) {
             const list = [
                 'AtmBetSignal', 'AtmBet Safe', 'AtmBetSignal XG', 'Il presidente', 'Upper90', 'ZcodeAi', 'Pronostici1', 'CalcioAI',
-                'BetMines', 'BetMines PreMatch', 'BetMines Valuebet', 'ZCODE', 'BetExpBot',
+                'BetMines', 'BetMines PreMatch', 'BetMines Valuebet', 'qs-bm21', 'ZCODE', 'BetExpBot',
                 'FootyStats', 'FootyStats Over', 'FootyStats Home', 'Infoland', 'Freak Elite VIP', 'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'Consenso Zcode', 'ScanMoney Zcode'
             ];
             let html = list.map(t => `<option value="${t}" ${selectedTipster === t ? 'selected' : ''}>${t}</option>`).join('');
