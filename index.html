@@ -822,6 +822,7 @@
             const clean = String(rawName).trim();
             const lower = clean.toLowerCase().replace(/[-_.]/g, ' ').replace(/\s+/g, ' ').trim();
 
+            if (/qs\s*bm\s*21/.test(lower.replace(/[^a-z0-9]+/g, ' '))) return 'qs-bm21';   // strategia BetMines: fornitore a parte
             if (lower.includes('nerdytips') || lower.includes('nerdy tips')) return 'NerdyTips';
             if (lower.includes('xg')) return 'AtmBetSignal XG';
             if (lower.includes('il presidente')) return 'Il presidente';
@@ -2227,6 +2228,7 @@
             const clean = String(rawName).trim();
             const lower = clean.toLowerCase().replace(/[-_.]/g, ' ').replace(/\s+/g, ' ').trim();
 
+            if (/qs\s*bm\s*21/.test(lower.replace(/[^a-z0-9]+/g, ' '))) return 'qs-bm21';   // strategia BetMines: fornitore a parte
             if (lower.includes('nerdytips') || lower.includes('nerdy tips')) return 'NerdyTips';
             if (lower.includes('xg')) return 'AtmBetSignal XG';
             if (lower.includes('il presidente')) return 'Il presidente';
