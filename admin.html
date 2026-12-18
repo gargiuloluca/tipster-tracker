@@ -1157,7 +1157,7 @@
         window.dedupeSameProvider = function () {
             const bets = loadAllBets();
             const score = (b) => (b.tg_sent || b.tg_sent_pure || b.tg_sent_full ? 100 : 0) + (b.status === 'won' || b.status === 'lost' || b.status === 'void' ? 10 : 0) + (b.is_published !== false ? 1 : 0);
-            const order = bets.map((b, i) => ({ b, i })).sort((x, y) => score(y.b) - score(x.b) || x.i - y.i);
+            const order = bets.map((b, i) => ({ b, i })).sort((x, y) => score(y.b) - score(x.b) || (parseFloat(x.b.odds) || 99) - (parseFloat(y.b.odds) || 99) || x.i - y.i);   // a parita di stato si tiene la quota piu bassa
             const kept = [], drop = new Set(), per = {};
             order.forEach(({ b }) => {
                 if (String(b.match_name || '').includes('/')) { kept.push({ b, pv: '', pk: '' }); return; }
@@ -3437,7 +3437,7 @@
         // Le giocate opposte NON sono doppioni: si contano sempre tutte. Tra le copie si tiene quella pubblicata.
         function adUniqueBets(list, byProvider) {
             const rank = (b) => (b.is_published !== false ? 0 : 1);
-            const sorted = list.slice().sort((x, y) => rank(x) - rank(y));
+            const sorted = list.slice().sort((x, y) => rank(x) - rank(y) || (parseFloat(x.odds) || 99) - (parseFloat(y.odds) || 99));   // a parita, conta la quota piu bassa
             const byDay = {};
             const out = [];
             sorted.forEach(b => {
