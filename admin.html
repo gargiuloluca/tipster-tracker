@@ -3426,6 +3426,7 @@
         function adPick(p) {
             let t = String(p || '').toUpperCase().replace(/\s+/g, '');
             t = t.replace(/^OVER/, 'O').replace(/^UNDER/, 'U').replace(/,/g, '.');
+            t = t.replace(/CALCI?D?['’]?ANGOLO|ANGOLI|ANGOLO|CORNERS/g, 'CORNER').replace(/CARTELLINI|AMMONIZIONI|CARDS/g, 'CARDS');   // stessa cosa scritta in italiano o inglese
             if (t === 'GOL' || t === 'GOAL' || t === 'BTTS') t = 'GG';
             if (t === 'NOGOL' || t === 'NOGOAL') t = 'NG';
             return t;
