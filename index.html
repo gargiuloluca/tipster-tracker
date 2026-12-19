@@ -3202,7 +3202,7 @@
             const pureFiat = pureNetUnits * currentMultiplier;
             const pureAvgOdds = pureBets.length > 0 ? (pureOddsSum / pureBets.length).toFixed(2) : '1.65';
 
-            const fullBets = __sigOnly(completed);
+            const fullBets = completed;   // confronto in vetrina: AtmBet Signal = tutti i fornitori (Selection = solo la lista Pure)
             let fullWins = 0, fullNetUnits = 0, fullStakeTotal = 0, fullOddsSum = 0;
             fullBets.forEach(b => {
                 const s = b.stake || 1.0;
