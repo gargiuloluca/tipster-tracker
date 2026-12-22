@@ -1007,7 +1007,7 @@
         // ===== RICONOSCIMENTO FORNITORI (tollera spazi, maiuscole, trattini e piccoli errori di battitura) =====
         const BUILTIN_PROVIDERS = ['NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
             'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'qs-bm21', 'ZCODE', 'BetExpBot', 'FootyStats', 'FootyStats Over', 'FootyStats Home', 'Infoland', 'Freak Elite VIP',
-            'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet', 'Consenso Zcode', 'ScanMoney Zcode'];
+            'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet', 'Consenso Zcode', 'ScanMoney Zcode', 'ApexAi'];
         let __provRegCache = null;
         function provKey(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
         function getProviderRegistry() {
@@ -1075,7 +1075,7 @@
             if (/\bvs\b[^/]*\/[^/]*\bvs\b/i.test(t)) return t.split('/').map(x => x.trim());
             return [t];
         }
-        const SPLIT_PROVIDERS = ['BetMines', 'Cassandra'];   // le loro doppie restano al Full, le singole vanno al Pure (Cartel Vip e CalcioAI: niente singole automatiche)
+        const SPLIT_PROVIDERS = ['BetMines', 'Cassandra', 'ApexAi'];   // le loro doppie restano al Full, le singole vanno al Pure (Cartel Vip e CalcioAI: niente singole automatiche)
         const SPLIT_MAP = { 'DiamondVip': 'DiamondsBet' };                // multipla -> fornitore dove vanno le singole
         const SPLIT_MIN_ODD = 1.36;                                       // quota minima di ogni singola
         const MIN_ODD_ACCEPT = 1.36;                                      // quota minima accettata all'inserimento
@@ -1186,6 +1186,7 @@
             if (__reg.aliases[__k]) return __reg.aliases[__k];                                   // unione decisa da te
             if (__reg.names.some(n => provKey(n) === __k)) return __reg.names.find(n => provKey(n) === __k);   // nome tenuto separato / aggiunto da te
 
+            if (/^apex\s*ai$/.test(lower)) return 'ApexAi';   // fornitore a parte, non e Apex AtmBet
             if (/qs\s*bm\s*21/.test(lower.replace(/[^a-z0-9]+/g, ' '))) return 'qs-bm21';   // strategia BetMines: fornitore a parte
             if (lower.includes('nerdytips') || lower.includes('nerdy tips')) return 'NerdyTips';
             if (lower.includes('upper90') || lower.includes('upper 90')) return 'Upper90';
@@ -3713,7 +3714,7 @@
                     const miss = [...splitStats.names].filter(n => !pl.includes(n));
                     if (miss.length) savePureSelectedTipsters([...pl, ...miss]);
                     const fl = getFullSelectedTipsters();
-                    const missF = Object.keys(SPLIT_MAP).filter(n => addedProviders.has(n) && !fl.includes(n));
+                    const missF = [...Object.keys(SPLIT_MAP), 'ApexAi'].filter(n => addedProviders.has(n) && !fl.includes(n));
                     if (missF.length) saveFullSelectedTipsters([...fl, ...missF]);   // la multipla DiamondVip va nel Full
                     splitMsg = `\n\nSingole create per il Pure: ${splitStats.made}` +
                         (splitStats.lowOdd ? ` · scartate sotto ${SPLIT_MIN_ODD.toFixed(2)}: ${splitStats.lowOdd}` : '') +
@@ -4134,7 +4135,7 @@
 
         function getTipsterOptionsHtml(selectedTipster) {
             const list = [
-                'AtmBetSignal', 'AtmBet Safe', 'AtmBetSignal XG', 'Il presidente', 'Upper90', 'ZcodeAi', 'Pronostici1', 'CalcioAI',
+                'AtmBetSignal', 'AtmBet Safe', 'AtmBetSignal XG', 'Il presidente', 'Upper90', 'ZcodeAi', 'ApexAi', 'Pronostici1', 'CalcioAI',
                 'BetMines', 'BetMines PreMatch', 'BetMines Valuebet', 'qs-bm21', 'ZCODE', 'BetExpBot',
                 'FootyStats', 'FootyStats Over', 'FootyStats Home', 'Infoland', 'Freak Elite VIP', 'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'Consenso Zcode', 'ScanMoney Zcode'
             ];
