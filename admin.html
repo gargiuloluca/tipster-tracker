@@ -721,12 +721,7 @@
                 <p class="text-[10px] text-slate-400">Stesso fornitore, stesso giorno, stessa partita (anche scritta in modo diverso) e stesso pronostico: ne resta una sola. Si tiene quella gia inviata, poi quella conclusa, poi quella pubblicata. Le doppie e i pronostici di fornitori diversi non si toccano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
                 <button type="button" onclick="dedupeSameProvider()" class="w-full px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold">Controlla doppioni</button>
             </section>
-            <section id="apex-card" class="bg-slate-900 border border-violet-500/30 rounded-2xl p-3.5 space-y-2">
-                <div class="text-xs font-bold text-white">🅰️ Rinomina i vecchi Apex in Apex AtmBet</div>
-                <p class="text-[10px] text-slate-400">Le giocate gia nello storico come "Apex" diventano "Apex AtmBet", cosi non si confondono con il fornitore esterno "Apex Ai". Esiti e quote non cambiano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
-                <button type="button" onclick="apexRename()" class="w-full px-3 py-2 rounded-lg bg-violet-500 text-white text-xs font-extrabold">Controlla e rinomina</button>
-            </section>
-            <!-- SPOSTAMENTO UNA TANTUM DELLE SINGOLE GIA INSERITE (si nasconde da sola dopo l'uso) -->
+                        <!-- SPOSTAMENTO UNA TANTUM DELLE SINGOLE GIA INSERITE (si nasconde da sola dopo l'uso) -->
             <section id="split-card" class="hidden bg-slate-900 border border-cyan-500/30 rounded-2xl p-3.5 space-y-2">
                 <div class="text-xs font-bold text-white">🔀 Sposta nel Pure le singole gia inserite (una volta sola)</div>
                 <p class="text-[10px] text-slate-400">Cartel Vip, CalcioAI, BetMines e Cassandra: le giocate singole gia nello storico diventano "&lt;Fornitore&gt; Singole" e passano dal Full al Pure. Le doppie non cambiano. Ti mostro il riepilogo e chiedo conferma prima.</p>
@@ -1055,29 +1050,6 @@
                 if (dd <= lim) { if (dd < bd) { best = name; bd = dd; tie = false; } else if (dd === bd && name !== best) tie = true; }
             }
             return (best && !tie) ? best : null;
-        }
-
-        // Apex: i vecchi "Apex" diventano "Apex AtmBet" (cosi non si confondono con il fornitore esterno "Apex Ai")
-        function apexRename() {
-            const bets = loadAllBets();
-            const isOld = (n) => ['apex', 'apexatmbet', 'atmbetapex', 'apexprova'].includes(provKey(String(n || '')));
-            const todo = bets.filter(b => isOld(b.original_tipster));
-            const lists = ['gold', 'silver'].filter(t => getGoldSilverList(t).some(n => isOld(n)));
-            if (!todo.length && !lists.length) { alert('Nessun "Apex" da rinominare: e tutto a posto.'); return; }
-            const names = {}; todo.forEach(b => { const n = String(b.original_tipster); names[n] = (names[n] || 0) + 1; });
-            const fin = todo.filter(b => ['won', 'lost', 'void'].includes(String(b.status).toLowerCase())).length;
-            if (!confirm(`Rinomino in "Apex AtmBet": ${todo.length} giocate (${fin} gia chiuse)\n\nNomi trovati: ${Object.entries(names).map(([k, n]) => `"${k}" (${n})`).join(', ') || '-'}\nElenchi Pure/Signal da aggiornare: ${lists.length}\n\nEsiti e quote non cambiano. L'Apex Ai (esterno) non si tocca. Fai prima un Backup Completo. Procedo?`)) return;
-            todo.forEach(b => { b.original_tipster = 'Apex AtmBet'; });
-            const reg = getProviderRegistry();
-            const nm = [...reg.names]; ['Apex AtmBet', 'Apex Ai'].forEach(n => { if (!reg.byKey[provKey(n)]) nm.push(n); });
-            saveProviderRegistry({ names: nm, aliases: reg.aliases });
-            persistBets(bets);
-            ['gold', 'silver'].forEach(t => {
-                const l = getGoldSilverList(t);
-                if (l.some(n => isOld(n))) saveGoldSilverList(t, [...new Set(l.map(n => isOld(n) ? 'Apex AtmBet' : n))]);
-            });
-            alert(`Fatto: ${todo.length} giocate ora sono "Apex AtmBet".`);
-            renderDashboard();
         }
 
         // Strategia qs-bm21: tutte le singole BetMines con Under 1.5 (full time) diventano il fornitore "qs-bm21".
