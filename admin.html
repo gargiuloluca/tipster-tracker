@@ -1006,7 +1006,7 @@
 
         // ===== RICONOSCIMENTO FORNITORI (tollera spazi, maiuscole, trattini e piccoli errori di battitura) =====
         const BUILTIN_PROVIDERS = ['NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
-            'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'qs-bm21', 'ZCODE', 'BetExpBot', 'FootyStats', 'FootyStats Over', 'FootyStats Home', 'Infoland', 'Freak Elite VIP',
+            'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'qs-bm21', 'ZCODE', 'BetExpBot', 'FootyStats', 'FootyStats Over', 'FootyStats Home', 'Apex Ai', 'Infoland', 'Freak Elite VIP',
             'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet', 'Consenso Zcode', 'ScanMoney Zcode'];
         let __provRegCache = null;
         function provKey(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
@@ -1182,6 +1182,8 @@
             const lower = clean.toLowerCase().replace(/[-_.]/g, ' ').replace(/\s+/g, ' ').trim();
             const __reg = getProviderRegistry();
             const __k = provKey(clean);
+            if (/^apex\s*ai$/.test(lower)) return 'Apex Ai';                                     // fornitore a parte, non e Apex AtmBet
+            if (/^apex\s*atm\s*bet$/.test(lower)) return 'Apex AtmBet';                         // il motore Apex di AtmBet resta separato da Apex Ai
             if (__k === 'diamondvip' || __k === 'diamondsvip') return 'DiamondVip';           // multiple di DiamondVip (le singole vanno a DiamondsBet)
             if (__reg.aliases[__k]) return __reg.aliases[__k];                                   // unione decisa da te
             if (__reg.names.some(n => provKey(n) === __k)) return __reg.names.find(n => provKey(n) === __k);   // nome tenuto separato / aggiunto da te
@@ -4136,7 +4138,7 @@
             const list = [
                 'AtmBetSignal', 'AtmBet Safe', 'AtmBetSignal XG', 'Il presidente', 'Upper90', 'ZcodeAi', 'Pronostici1', 'CalcioAI',
                 'BetMines', 'BetMines PreMatch', 'BetMines Valuebet', 'qs-bm21', 'ZCODE', 'BetExpBot',
-                'FootyStats', 'FootyStats Over', 'FootyStats Home', 'Infoland', 'Freak Elite VIP', 'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'Consenso Zcode', 'ScanMoney Zcode'
+                'FootyStats', 'FootyStats Over', 'FootyStats Home', 'Apex Ai', 'Infoland', 'Freak Elite VIP', 'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'Consenso Zcode', 'ScanMoney Zcode'
             ];
             let html = list.map(t => `<option value="${t}" ${selectedTipster === t ? 'selected' : ''}>${t}</option>`).join('');
             if (!list.includes(selectedTipster) && selectedTipster) {
