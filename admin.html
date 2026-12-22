@@ -721,6 +721,11 @@
                 <p class="text-[10px] text-slate-400">Stesso fornitore, stesso giorno, stessa partita (anche scritta in modo diverso) e stesso pronostico: ne resta una sola. Si tiene quella gia inviata, poi quella conclusa, poi quella pubblicata. Le doppie e i pronostici di fornitori diversi non si toccano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
                 <button type="button" onclick="dedupeSameProvider()" class="w-full px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold">Controlla doppioni</button>
             </section>
+            <section id="apex-card" class="bg-slate-900 border border-violet-500/30 rounded-2xl p-3.5 space-y-2">
+                <div class="text-xs font-bold text-white">🅰️ Rinomina i vecchi Apex in Apex AtmBet</div>
+                <p class="text-[10px] text-slate-400">Le giocate gia nello storico come "Apex" diventano "Apex AtmBet", cosi non si confondono con il fornitore esterno "Apex Ai". Esiti e quote non cambiano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
+                <button type="button" onclick="apexRename()" class="w-full px-3 py-2 rounded-lg bg-violet-500 text-white text-xs font-extrabold">Controlla e rinomina</button>
+            </section>
             <!-- SPOSTAMENTO UNA TANTUM DELLE SINGOLE GIA INSERITE (si nasconde da sola dopo l'uso) -->
             <section id="split-card" class="hidden bg-slate-900 border border-cyan-500/30 rounded-2xl p-3.5 space-y-2">
                 <div class="text-xs font-bold text-white">🔀 Sposta nel Pure le singole gia inserite (una volta sola)</div>
@@ -1005,7 +1010,7 @@
         }
 
         // ===== RICONOSCIMENTO FORNITORI (tollera spazi, maiuscole, trattini e piccoli errori di battitura) =====
-        const BUILTIN_PROVIDERS = ['NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
+        const BUILTIN_PROVIDERS = ['Apex AtmBet', 'Apex Ai', 'NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
             'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'qs-bm21', 'ZCODE', 'BetExpBot', 'FootyStats', 'FootyStats Over', 'FootyStats Home', 'Infoland', 'Freak Elite VIP',
             'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet', 'Consenso Zcode', 'ScanMoney Zcode'];
         let __provRegCache = null;
@@ -1052,6 +1057,29 @@
             return (best && !tie) ? best : null;
         }
 
+        // Apex: i vecchi "Apex" diventano "Apex AtmBet" (cosi non si confondono con il fornitore esterno "Apex Ai")
+        function apexRename() {
+            const bets = loadAllBets();
+            const isOld = (n) => ['apex', 'apexatmbet', 'atmbetapex', 'apexprova'].includes(provKey(String(n || '')));
+            const todo = bets.filter(b => isOld(b.original_tipster));
+            const lists = ['gold', 'silver'].filter(t => getGoldSilverList(t).some(n => isOld(n)));
+            if (!todo.length && !lists.length) { alert('Nessun "Apex" da rinominare: e tutto a posto.'); return; }
+            const names = {}; todo.forEach(b => { const n = String(b.original_tipster); names[n] = (names[n] || 0) + 1; });
+            const fin = todo.filter(b => ['won', 'lost', 'void'].includes(String(b.status).toLowerCase())).length;
+            if (!confirm(`Rinomino in "Apex AtmBet": ${todo.length} giocate (${fin} gia chiuse)\n\nNomi trovati: ${Object.entries(names).map(([k, n]) => `"${k}" (${n})`).join(', ') || '-'}\nElenchi Pure/Signal da aggiornare: ${lists.length}\n\nEsiti e quote non cambiano. L'Apex Ai (esterno) non si tocca. Fai prima un Backup Completo. Procedo?`)) return;
+            todo.forEach(b => { b.original_tipster = 'Apex AtmBet'; });
+            const reg = getProviderRegistry();
+            const nm = [...reg.names]; ['Apex AtmBet', 'Apex Ai'].forEach(n => { if (!reg.byKey[provKey(n)]) nm.push(n); });
+            saveProviderRegistry({ names: nm, aliases: reg.aliases });
+            persistBets(bets);
+            ['gold', 'silver'].forEach(t => {
+                const l = getGoldSilverList(t);
+                if (l.some(n => isOld(n))) saveGoldSilverList(t, [...new Set(l.map(n => isOld(n) ? 'Apex AtmBet' : n))]);
+            });
+            alert(`Fatto: ${todo.length} giocate ora sono "Apex AtmBet".`);
+            renderDashboard();
+        }
+
         // Strategia qs-bm21: tutte le singole BetMines con Under 1.5 (full time) diventano il fornitore "qs-bm21".
         function isBetminesName(n) { return /^betmines/i.test(String(n || '').trim()); }
         function isUnder15(pred) {
@@ -1075,7 +1103,7 @@
             if (/\bvs\b[^/]*\/[^/]*\bvs\b/i.test(t)) return t.split('/').map(x => x.trim());
             return [t];
         }
-        const SPLIT_PROVIDERS = ['BetMines', 'Cassandra'];   // le loro doppie restano al Full, le singole vanno al Pure (Cartel Vip e CalcioAI: niente singole automatiche)
+        const SPLIT_PROVIDERS = ['BetMines', 'Cassandra', 'Apex Ai'];   // le loro doppie restano al Full, le singole vanno al Pure (Cartel Vip e CalcioAI: niente singole automatiche)
         const SPLIT_MAP = { 'DiamondVip': 'DiamondsBet' };                // multipla -> fornitore dove vanno le singole
         const SPLIT_MIN_ODD = 1.36;                                       // quota minima di ogni singola
         const MIN_ODD_ACCEPT = 1.36;                                      // quota minima accettata all'inserimento
@@ -1183,6 +1211,8 @@
             const __reg = getProviderRegistry();
             const __k = provKey(clean);
             if (__k === 'diamondvip' || __k === 'diamondsvip') return 'DiamondVip';           // multiple di DiamondVip (le singole vanno a DiamondsBet)
+            if (__k === 'apexai' || /^apex ai( |$)/.test(lower)) return 'Apex Ai';                                          // fornitore esterno Apex Ai
+            if (/^(atmbet )?apex( atmbet)?( prova)?$/.test(lower)) return 'Apex AtmBet';                                    // i vecchi "Apex" sono quelli di AtmBet
             if (__reg.aliases[__k]) return __reg.aliases[__k];                                   // unione decisa da te
             if (__reg.names.some(n => provKey(n) === __k)) return __reg.names.find(n => provKey(n) === __k);   // nome tenuto separato / aggiunto da te
 
@@ -3713,8 +3743,8 @@
                     const miss = [...splitStats.names].filter(n => !pl.includes(n));
                     if (miss.length) savePureSelectedTipsters([...pl, ...miss]);
                     const fl = getFullSelectedTipsters();
-                    const missF = Object.keys(SPLIT_MAP).filter(n => addedProviders.has(n) && !fl.includes(n));
-                    if (missF.length) saveFullSelectedTipsters([...fl, ...missF]);   // la multipla DiamondVip va nel Full
+                    const missF = [...Object.keys(SPLIT_MAP), 'Apex Ai'].filter(n => addedProviders.has(n) && !fl.includes(n));
+                    if (missF.length) saveFullSelectedTipsters([...fl, ...missF]);   // la multipla DiamondVip e Apex Ai vanno nel Signal
                     splitMsg = `\n\nSingole create per il Pure: ${splitStats.made}` +
                         (splitStats.lowOdd ? ` · scartate sotto ${SPLIT_MIN_ODD.toFixed(2)}: ${splitStats.lowOdd}` : '') +
                         (splitStats.dup ? ` · gia presenti: ${splitStats.dup}` : '') +
