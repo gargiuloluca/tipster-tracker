@@ -1070,7 +1070,7 @@
             const p = String(pred || '').toLowerCase().replace(/\s+/g, ' ').trim();
             if (!p || /\bunder\b|\bbtts\b|\bgg\b|\bng\b|\bx\b|\b1x\b|\bx2\b|\b12\b|\bdnb\b|handicap/.test(p)) return null;
             if (/\bcorner|\bcorners|\bangol/.test(p)) return /\bover\b|\bo\s?\d|\+\s?\d/.test(p) ? 'FootyStats Corner' : null;
-            if (/\bover\b|\bo\s?\d(?:[.,]\d)?\b|\+\s?\d[.,]5/.test(p)) return /\b2[.,]5\b/.test(p) ? 'FootyStats Ov2.5' : 'FootyStats Over';
+            if (/\bover\b|\bo\s?\d(?:[.,]\d)?\b|\+\s?\d[.,]5/.test(p)) return /(^|[^\d])2[.,]5(?!\d)/.test(p) ? 'FootyStats Ov2.5' : 'FootyStats Over';
             if (/^1$|^1\s*[(\-]|\bhome\b|\bcasa\b|vittoria 1\b|\b1 \(?(home|casa)/.test(p)) return 'FootyStats Home';
             return null;
         }
