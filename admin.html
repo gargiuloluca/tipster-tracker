@@ -715,12 +715,7 @@
                 <p class="text-[10px] text-slate-400">Cerca le giocate segnate vinte/perse la cui partita non e ancora iniziata e le rimette "in corso". Ti mostro l'elenco e chiedo conferma.</p>
                 <button type="button" onclick="fixFutureResults()" class="w-full px-3 py-2 rounded-lg bg-rose-500 text-white text-xs font-extrabold">Controlla esiti</button>
             </section>
-            <section id="footy2-card" class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-3.5 space-y-2">
-                <div class="text-xs font-bold text-white">⚽ Dividi FootyStats Over in Corner e Ov2.5</div>
-                <p class="text-[10px] text-slate-400">Le giocate gia nello storico (anche chiuse) passano a "FootyStats Corner" (Over corner) e "FootyStats Ov2.5" (Over 2.5 gol). Esiti e quote non cambiano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
-                <button type="button" onclick="footySplit2()" class="w-full px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-extrabold">Controlla e dividi</button>
-            </section>
-            <!-- PULIZIA DOPPIONI GIA NELLO STORICO (stesso fornitore, stessa partita, stesso pronostico) -->
+                        <!-- PULIZIA DOPPIONI GIA NELLO STORICO (stesso fornitore, stessa partita, stesso pronostico) -->
             <section id="dup-card" class="bg-slate-900 border border-amber-500/30 rounded-2xl p-3.5 space-y-2">
                 <div class="text-xs font-bold text-white">🧹 Elimina i doppioni dello stesso fornitore</div>
                 <p class="text-[10px] text-slate-400">Stesso fornitore, stesso giorno, stessa partita (anche scritta in modo diverso) e stesso pronostico: ne resta una sola. Si tiene quella gia inviata, poi quella conclusa, poi quella pubblicata. Le doppie e i pronostici di fornitori diversi non si toccano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
@@ -1074,35 +1069,6 @@
             if (/^1$|^1\s*[(\-]|\bhome\b|\bcasa\b|vittoria 1\b|\b1 \(?(home|casa)/.test(p)) return 'FootyStats Home';
             return null;
         }
-        // FootyStats Over diviso in due: "FootyStats Corner" (Over corner) e "FootyStats Ov2.5" (Over 2.5 gol). Si usa una volta sola.
-        function footySplit2() {
-            const bets = loadAllBets();
-            const txt = (b) => String(b.prediction || '') + ' ' + String(b.market || '');
-            const isCorner = (b) => /corner|angol/i.test(txt(b));
-            const isOv25 = (b) => !isCorner(b) && /\b(?:over|o)\s?2[.,]5\b|\bov\s?2[.,]?5\b/i.test(txt(b));
-            const src = bets.filter(b => provKey(String(b.original_tipster || '')) === provKey('FootyStats Over'));
-            const cor = src.filter(isCorner), ov = src.filter(isOv25);
-            const rest = src.length - cor.length - ov.length;
-            if (!cor.length && !ov.length) { alert('Nessuna giocata "FootyStats Over" da dividere.'); return; }
-            const st = (a) => { const f = (x) => a.filter(b => String(b.status).toLowerCase() === x).length; return `${a.length} (${f('won')} vinte, ${f('lost')} perse, ${f('pending')} in corso)`; };
-            if (!confirm(`Divido FootyStats Over:\n\n• FootyStats Corner: ${st(cor)}\n• FootyStats Ov2.5: ${st(ov)}\n` + (rest ? `• Restano "FootyStats Over" (altri Over): ${rest}\n` : '') + `\nEsiti e quote non cambiano. Fai prima un Backup Completo. Procedo?`)) return;
-            cor.forEach(b => { b.original_tipster = 'FootyStats Corner'; });
-            ov.forEach(b => { b.original_tipster = 'FootyStats Ov2.5'; });
-            const reg = getProviderRegistry();
-            const nm = [...reg.names]; ['FootyStats Corner', 'FootyStats Ov2.5'].forEach(n => { if (!nm.some(x => provKey(x) === provKey(n))) nm.push(n); });
-            saveProviderRegistry({ names: nm, aliases: reg.aliases });
-            persistBets(bets);
-            ['gold', 'silver'].forEach(t => {
-                const l = getGoldSilverList(t);
-                if (l.some(n => provKey(n) === provKey('FootyStats Over'))) {
-                    const out = []; l.forEach(n => { if (provKey(n) === provKey('FootyStats Over')) { if (cor.length) out.push('FootyStats Corner'); if (ov.length) out.push('FootyStats Ov2.5'); if (rest) out.push(n); } else out.push(n); });
-                    saveGoldSilverList(t, [...new Set(out)]);
-                }
-            });
-            alert(`Fatto: ${cor.length} in FootyStats Corner, ${ov.length} in FootyStats Ov2.5.`);
-            renderDashboard();
-        }
-
         // Una doppia ha le partite separate da " / " (oppure da "/" tra due "vs"). "Bodo/Glimt vs Valerenga" e' una partita sola.
         function splitLegsStr(str) {
             const t = String(str || '').trim();
