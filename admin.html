@@ -715,7 +715,12 @@
                 <p class="text-[10px] text-slate-400">Cerca le giocate segnate vinte/perse la cui partita non e ancora iniziata e le rimette "in corso". Ti mostro l'elenco e chiedo conferma.</p>
                 <button type="button" onclick="fixFutureResults()" class="w-full px-3 py-2 rounded-lg bg-rose-500 text-white text-xs font-extrabold">Controlla esiti</button>
             </section>
-                                    <!-- PULIZIA DOPPIONI GIA NELLO STORICO (stesso fornitore, stessa partita, stesso pronostico) -->
+                                    <section id="footyfix-card" class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-3.5 space-y-2">
+                <div class="text-xs font-bold text-white">⚽ Correggi FootyStats Over 2.5 (date e doppioni)</div>
+                <p class="text-[10px] text-slate-400">Sposta gli Over 2.5 da FootyStats Over a Ov2.5, corregge le date verificate (Elgin 23/12 vinta, Saudi 25/12, Al-Kawkab 29/12), mette 1.76 a Hottain-Al Qwarah, elimina Hottain-Mudhar del 26/12 e i doppioni. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
+                <button type="button" onclick="footyFixOnce()" class="w-full px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-extrabold">Controlla e correggi</button>
+            </section>
+            <!-- PULIZIA DOPPIONI GIA NELLO STORICO (stesso fornitore, stessa partita, stesso pronostico) -->
             <section id="dup-card" class="bg-slate-900 border border-amber-500/30 rounded-2xl p-3.5 space-y-2">
                 <div class="text-xs font-bold text-white">🧹 Elimina i doppioni dello stesso fornitore</div>
                 <p class="text-[10px] text-slate-400">Stesso fornitore, stesso giorno, stessa partita (anche scritta in modo diverso) e stesso pronostico: ne resta una sola. Si tiene quella gia inviata, poi quella conclusa, poi quella pubblicata. Le doppie e i pronostici di fornitori diversi non si toccano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
@@ -1070,6 +1075,60 @@
             if (/^1$|^1\s*[(\-]|\bhome\b|\bcasa\b|vittoria 1\b|\b1 \(?(home|casa)/.test(p)) return 'FootyStats Home';
             return null;
         }
+        // Correzioni una tantum FootyStats Over 2.5 (25/12/2026): date verificate, doppioni tra "FootyStats Over" e "FootyStats Ov2.5", partita sbagliata eliminata.
+        function footyFixOnce() {
+            const all = loadAllBets();
+            const isFooty = (b) => /^footystats/i.test(String(b.original_tipster || '').trim());
+            const has = (b, a, c) => { const n = adNorm(b.match_name); return n.includes(a) && n.includes(c); };
+            const log = [];
+            let bets = all.slice();
+            // 1) Over 2.5 rimasti in "FootyStats Over" -> "FootyStats Ov2.5"
+            let moved = 0;
+            bets.forEach(b => {
+                if (!isFooty(b) || /\s\/\s/.test(String(b.match_name || ''))) return;
+                if (provKey(String(b.original_tipster)) !== provKey('FootyStats Over')) return;
+                const t = String(b.prediction || '') + ' ' + String(b.market || '');
+                if (/corner|angol|cartell|\bcards?\b/i.test(t)) return;
+                if (/(^|[^\d])2[.,]5(?!\d)/.test(String(b.prediction || '')) && /over|\bo\s?2/i.test(String(b.prediction || ''))) { b.original_tipster = 'FootyStats Ov2.5'; moved++; }
+            });
+            // 2) date e dati verificati
+            const dateFix = [['hottain', 'qwarah', '2026-12-25 13:35', 1.76], ['nairyah', 'arar', '2026-12-25', null], ['baish', 'safa', '2026-12-25', null], ['kawkab', 'jerash', '2026-12-29', null], ['elgin', 'forfar', '2026-12-23 20:45', null]];
+            let fixed = 0;
+            bets.forEach(b => {
+                if (!isFooty(b)) return;
+                dateFix.forEach(([a, c, d, odd]) => {
+                    if (!has(b, a, c)) return;
+                    const nd = d.length > 10 ? d : d + String(b.event_date || '').slice(10);
+                    if (b.event_date !== nd) { b.event_date = nd; fixed++; }
+                    if (odd) b.odds = odd;
+                    if (a === 'elgin') b.status = 'won';   // finita 0-4: Over 2.5 vinto
+                });
+            });
+            // 3) partita sbagliata: Hottain - Mudhar il 26/12 non esiste (giocata il 13/11)
+            const before = bets.length;
+            bets = bets.filter(b => !(isFooty(b) && has(b, 'hottain', 'mudhar') && String(b.event_date || '').startsWith('2026-12-26') && String(b.status || 'pending').toLowerCase() === 'pending'));
+            const removedWrong = before - bets.length;
+            // 4) doppioni dentro "FootyStats Ov2.5": resta quello inviato, poi chiuso, poi pubblicato, poi con quota piu bassa
+            const sent = (b) => b.tg_sent === true || b.tg_sent_pure === true || b.tg_sent_full === true;
+            const closed = (b) => ['won', 'lost', 'void'].includes(String(b.status || '').toLowerCase());
+            const score = (b) => (sent(b) ? 0 : 4) + (closed(b) ? 0 : 2) + (b.is_published !== false ? 0 : 1);
+            const pool = bets.filter(b => provKey(String(b.original_tipster)) === provKey('FootyStats Ov2.5') && !/\s\/\s/.test(String(b.match_name || '')));
+            pool.sort((x, y) => score(x) - score(y) || (parseFloat(x.odds) || 99) - (parseFloat(y.odds) || 99));
+            const kept = [], drop = new Set();
+            const noLeague = (l) => !l || /^(n\/d|-|generale)$/i.test(String(l).trim());
+            pool.forEach(b => {
+                const k = kept.find(x => adPick(x.prediction) === adPick(b.prediction) && adSameMatch(x, b));
+                if (!k) { kept.push(b); return; }
+                if (noLeague(k.league) && !noLeague(b.league)) k.league = b.league;
+                drop.add(b); log.push(`${b.match_name} (${String(b.event_date).slice(0, 10)})`);
+            });
+            bets = bets.filter(b => !drop.has(b));
+            if (!moved && !fixed && !removedWrong && !drop.size) { alert('Niente da correggere: e tutto a posto.'); return; }
+            if (!confirm(`Correzioni FootyStats Over 2.5:\n\n• Spostate in "FootyStats Ov2.5": ${moved}\n• Date corrette: ${fixed} (Elgin 23/12 vinta, Hottain-Al Qwarah quota 1.76, Al Nairyah-Arar, Baish-Al Safa, Al-Kawkab-Jerash)\n• Hottain-Mudhar del 26/12 eliminata: ${removedWrong}\n• Doppioni eliminati: ${drop.size}\n\nFai prima un Backup Completo. Procedo?`)) return;
+            persistBets(bets);
+            alert(`Fatto. Spostate ${moved}, date corrette ${fixed}, eliminate ${removedWrong + drop.size}.`);
+        }
+
         // Una doppia ha le partite separate da " / " (oppure da "/" tra due "vs"). "Bodo/Glimt vs Valerenga" e' una partita sola.
         function splitLegsStr(str) {
             const t = String(str || '').trim();
