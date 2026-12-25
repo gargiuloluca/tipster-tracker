@@ -715,12 +715,7 @@
                 <p class="text-[10px] text-slate-400">Cerca le giocate segnate vinte/perse la cui partita non e ancora iniziata e le rimette "in corso". Ti mostro l'elenco e chiedo conferma.</p>
                 <button type="button" onclick="fixFutureResults()" class="w-full px-3 py-2 rounded-lg bg-rose-500 text-white text-xs font-extrabold">Controlla esiti</button>
             </section>
-                                                <section id="bmsing-card" class="bg-slate-900 border border-rose-500/30 rounded-2xl p-3.5 space-y-2">
-                <div class="text-xs font-bold text-white">🗑️ Elimina il fornitore "BetMines Singole"</div>
-                <p class="text-[10px] text-slate-400">Toglie il fornitore e tutte le sue giocate dallo storico, dalle liste Pure/Signal e dal registro. Da ora le multiple BetMines non creano piu singole. Ti mostro il riepilogo (con i pronostici che contiene) e chiedo conferma. Fai prima un Backup Completo.</p>
-                <button type="button" onclick="betminesSingoleDelete()" class="w-full px-3 py-2 rounded-lg bg-rose-500 text-white text-xs font-extrabold">Controlla ed elimina</button>
-            </section>
-            <!-- PULIZIA DOPPIONI GIA NELLO STORICO (stesso fornitore, stessa partita, stesso pronostico) -->
+                                                            <!-- PULIZIA DOPPIONI GIA NELLO STORICO (stesso fornitore, stessa partita, stesso pronostico) -->
             <section id="dup-card" class="bg-slate-900 border border-amber-500/30 rounded-2xl p-3.5 space-y-2">
                 <div class="text-xs font-bold text-white">🧹 Elimina i doppioni dello stesso fornitore</div>
                 <p class="text-[10px] text-slate-400">Stesso fornitore, stesso giorno, stessa partita (anche scritta in modo diverso) e stesso pronostico: ne resta una sola. Si tiene quella gia inviata, poi quella conclusa, poi quella pubblicata. Le doppie e i pronostici di fornitori diversi non si toccano. Ti mostro il riepilogo e chiedo conferma. Fai prima un Backup Completo.</p>
@@ -1075,27 +1070,6 @@
             if (/^1$|^1\s*[(\-]|\bhome\b|\bcasa\b|vittoria 1\b|\b1 \(?(home|casa)/.test(p)) return 'FootyStats Home';
             return null;
         }
-        // Elimina il fornitore "BetMines Singole" (giocate, liste e registro). Si usa una volta sola.
-        function betminesSingoleDelete() {
-            const bets = loadAllBets();
-            const k = provKey('BetMines Singole');
-            const mine = bets.filter(b => provKey(String(b.original_tipster || '')) === k);
-            const regHas = getProviderRegistry().names.some(n => provKey(n) === k);
-            const inLists = ['gold', 'silver'].filter(t => getGoldSilverList(t).some(n => provKey(n) === k));
-            if (!mine.length && !regHas && !inLists.length) { alert('"BetMines Singole" non c\'e piu: e tutto a posto.'); return; }
-            const f = (x) => mine.filter(b => String(b.status).toLowerCase() === x).length;
-            const per = {}; mine.forEach(b => { const p = String(b.prediction || '').trim() || '?'; per[p] = (per[p] || 0) + 1; });
-            const top = Object.entries(per).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([p, n]) => `${p} (${n})`).join(', ');
-            if (!confirm(`Elimino il fornitore "BetMines Singole":\n\n• Giocate: ${mine.length} (${f('won')} vinte, ${f('lost')} perse, ${f('pending')} in corso)\n• Pronostici: ${top || '-'}\n• Presente nelle liste Pure/Signal: ${inLists.length}\n\nLe giocate vengono ELIMINATE dallo storico. Fai prima un Backup Completo. Procedo?`)) return;
-            const keep = bets.filter(b => provKey(String(b.original_tipster || '')) !== k);
-            const reg = getProviderRegistry();
-            const al = Object.assign({}, reg.aliases); Object.keys(al).forEach(x => { if (x === k || provKey(al[x]) === k) delete al[x]; });
-            saveProviderRegistry({ names: reg.names.filter(n => provKey(n) !== k), aliases: al });
-            inLists.forEach(t => saveGoldSilverList(t, getGoldSilverList(t).filter(n => provKey(n) !== k)));
-            persistBets(keep);
-            alert(`Fatto: eliminate ${mine.length} giocate e il fornitore "BetMines Singole".`);
-        }
-
         // Una doppia ha le partite separate da " / " (oppure da "/" tra due "vs"). "Bodo/Glimt vs Valerenga" e' una partita sola.
         function splitLegsStr(str) {
             const t = String(str || '').trim();
