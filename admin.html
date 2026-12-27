@@ -1005,7 +1005,7 @@
         }
 
         // ===== RICONOSCIMENTO FORNITORI (tollera spazi, maiuscole, trattini e piccoli errori di battitura) =====
-        const BUILTIN_PROVIDERS = ['Apex AtmBet', 'Apex Ai', 'NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
+        const BUILTIN_PROVIDERS = ['Cassandra', 'Cassandra Singole', 'Apex AtmBet', 'Apex Ai', 'NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
             'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'qs-bm21', 'ZCODE', 'BetExpBot', 'FootyStats', 'FootyStats Over', 'FootyStats Corner', 'FootyStats Card', 'FootyStats Ov2.5', 'FootyStats Home', 'Infoland', 'Freak Elite VIP',
             'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet', 'Consenso Zcode', 'ScanMoney Zcode'];
         let __provRegCache = null;
@@ -1077,7 +1077,7 @@
             if (/\bvs\b[^/]*\/[^/]*\bvs\b/i.test(t)) return t.split('/').map(x => x.trim());
             return [t];
         }
-        const SPLIT_PROVIDERS = ['Cassandra', 'Apex Ai'];   // le loro doppie restano al Full, le singole vanno al Pure (Cartel Vip e CalcioAI: niente singole automatiche)
+        const SPLIT_PROVIDERS = ['Apex Ai'];   // le sue doppie restano al Full, le singole vanno al Pure. Cassandra (27/12/2026): niente singole automatiche, le singole le inserisci tu come "Cassandra Singole"
         const SPLIT_MAP = { 'DiamondVip': 'DiamondsBet' };                // multipla -> fornitore dove vanno le singole
         const SPLIT_MIN_ODD = 1.36;                                       // quota minima di ogni singola
         const MIN_ODD_ACCEPT = 1.36;                                      // quota minima accettata all'inserimento
@@ -3714,6 +3714,14 @@
             if (addedCount > 0) {
                 const dd = autoDedupePublication(bets);
                 persistBets(bets);
+                // Cassandra (multiple) va nel Full, "<Fornitore> Singole" nel Pure: solo aggiunta, non tolgo niente dalle tue liste
+                {
+                    const __pl = getPureSelectedTipsters(), __fl = getFullSelectedTipsters();
+                    const __addP = [...addedProviders].filter(n => / singole$/i.test(n) && !__pl.includes(n));
+                    const __addF = [...addedProviders].filter(n => n === 'Cassandra' && !__fl.includes(n));
+                    if (__addP.length) savePureSelectedTipsters([...__pl, ...__addP]);
+                    if (__addF.length) saveFullSelectedTipsters([...__fl, ...__addF]);
+                }
                 // i nomi "<Fornitore> Singole" vanno aggiunti al Pure (solo aggiunta: non tolgo niente dalle tue liste)
                 let splitMsg = '';
                 if (splitStats.made || splitStats.noOdds || splitStats.mismatch || splitStats.lowOdd) {
