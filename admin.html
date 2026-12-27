@@ -1006,7 +1006,7 @@
 
         // ===== RICONOSCIMENTO FORNITORI (tollera spazi, maiuscole, trattini e piccoli errori di battitura) =====
         const BUILTIN_PROVIDERS = ['Cassandra', 'Cassandra Singole', 'Apex AtmBet', 'Apex Ai', 'NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
-            'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'qs-bm21', 'ZCODE', 'BetExpBot', 'FootyStats', 'FootyStats Over', 'FootyStats Corner', 'FootyStats Card', 'FootyStats Ov2.5', 'FootyStats Home', 'Infoland', 'Freak Elite VIP',
+            'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'qs-bm21', 'ZCODE', 'BetExpBot', 'FootyStats', 'FootyStats Over', 'FootyStats Corner', 'FootyStats Card', 'FootyStats Ov2.5', 'FootyStats Home', 'Infoland', 'Freak Vip', 'Freak Vip Singole',
             'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet', 'Consenso Zcode', 'ScanMoney Zcode'];
         let __provRegCache = null;
         function provKey(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
@@ -1210,7 +1210,7 @@
             if (lower.includes('betexp') || lower.includes('bet exp')) return 'BetExpBot';
             if (lower.includes('footy')) { if (/card|cartell|ammon/.test(lower)) return 'FootyStats Card'; if (/corner|angol/.test(lower)) return 'FootyStats Corner'; if (lower.includes('over')) return /2[.,]?5|ov ?25/.test(lower) ? 'FootyStats Ov2.5' : 'FootyStats Over'; if (/ov ?2[.,]?5/.test(lower)) return 'FootyStats Ov2.5'; if (lower.includes('home') || lower.includes('casa')) return 'FootyStats Home'; return 'FootyStats'; }
             if (lower.includes('infoland') || lower.includes('info land')) return 'Infoland';
-            if (lower.includes('freak')) return 'Freak Elite VIP';
+            if (lower.includes('freak')) return 'Freak Vip';
             if (lower.includes('bollamaker')) return 'Stats4bets bollamaker';
             if (lower.includes('automatibet')) return 'Stats4Bets Automatibet';
 
@@ -3718,7 +3718,7 @@
                 {
                     const __pl = getPureSelectedTipsters(), __fl = getFullSelectedTipsters();
                     const __addP = [...addedProviders].filter(n => / singole$/i.test(n) && !__pl.includes(n));
-                    const __addF = [...addedProviders].filter(n => n === 'Cassandra' && !__fl.includes(n));
+                    const __addF = [...addedProviders].filter(n => (n === 'Cassandra' || n === 'Freak Vip') && !__fl.includes(n));
                     if (__addP.length) savePureSelectedTipsters([...__pl, ...__addP]);
                     if (__addF.length) saveFullSelectedTipsters([...__fl, ...__addF]);
                 }
@@ -4152,7 +4152,7 @@
             const list = [
                 'AtmBetSignal', 'AtmBet Safe', 'AtmBetSignal XG', 'Il presidente', 'Upper90', 'ZcodeAi', 'Pronostici1', 'CalcioAI',
                 'BetMines', 'BetMines PreMatch', 'BetMines Valuebet', 'qs-bm21', 'ZCODE', 'BetExpBot',
-                'FootyStats', 'FootyStats Over', 'FootyStats Corner', 'FootyStats Card', 'FootyStats Ov2.5', 'FootyStats Home', 'Infoland', 'Freak Elite VIP', 'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'Consenso Zcode', 'ScanMoney Zcode'
+                'FootyStats', 'FootyStats Over', 'FootyStats Corner', 'FootyStats Card', 'FootyStats Ov2.5', 'FootyStats Home', 'Infoland', 'Freak Vip', 'Freak Vip Singole', 'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'Consenso Zcode', 'ScanMoney Zcode'
             ];
             let html = list.map(t => `<option value="${t}" ${selectedTipster === t ? 'selected' : ''}>${t}</option>`).join('');
             if (!list.includes(selectedTipster) && selectedTipster) {
