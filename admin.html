@@ -1340,9 +1340,10 @@
             event.target.value = '';
         }
 
+        const INVITE_DAYS = 7;   // validita dei link Telegram monouso
         async function createOneTimeInviteLink(token, chatId, userIdentifier) {
             const url = `https://api.telegram.org/bot${token}/createChatInviteLink`;
-            const expireTimestamp = Math.floor(Date.now() / 1000) + (24 * 3600);
+            const expireTimestamp = Math.floor(Date.now() / 1000) + (INVITE_DAYS * 24 * 3600);   // era 24 ore: troppo poco, il cliente apriva il link il giorno dopo e trovava "link scaduto"
             
             const payload = {
                 chat_id: chatId,
@@ -1904,7 +1905,7 @@
                 `Codice creato (${dbPlan === 'pure' ? 'PURE' : 'ATMBET SIGNAL'}, ${days} giorni, 1 solo uso)${ident ? ' per ' + ident : ''}!\n\n` +
                 `• Codice da dare al cliente: ${accessCode}\n` +
                 `  (lo inserisce nel campo "Codice sblocco" quando accede)\n` +
-                `• Link Telegram monouso: ${oneTimeLink}`
+                `• Link Telegram monouso (1 ingresso, valido 7 giorni): ${oneTimeLink}`
             );
         }
 
@@ -2026,7 +2027,7 @@
             }
             try {
                 const newLink = await createOneTimeInviteLink(botToken, targetChatId, u.identifier || u.email || 'Utente');
-                alert(`Nuovo link monouso generato con successo:\n\n${newLink}\n\n(Valido per 1 solo ingresso)`);
+                alert(`Nuovo link monouso generato con successo:\n\n${newLink}\n\n(Valido per 1 solo ingresso, 7 giorni)`);
             } catch(e) {
                 alert("Errore generazione link Telegram: " + e.message);
             }
