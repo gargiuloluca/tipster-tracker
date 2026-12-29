@@ -2509,7 +2509,8 @@
             }
 
             const bets = loadAllBets();
-            const todayStr = getBettingToday();
+            // Il resoconto va inviato il giorno dopo: valuta le giocate di IERI (giornata di scommessa, che inizia alle BETTING_DAY_START_HOUR)
+            const todayStr = addDaysStr(getBettingToday(), -1);
 
             const resolvedBets = adUniqueBets(bets.filter(b => {
                 const isResolved = b.status === 'won' || b.status === 'lost';
@@ -2525,7 +2526,7 @@
             }), false);   // il resoconto agli utenti non ha doppioni
 
             if (resolvedBets.length === 0) {
-                alert("Nessuna giocata refertata trovata per la data odierna.");
+                alert("Nessuna giocata refertata trovata per ieri (" + todayStr.split('-').reverse().join('/') + ") per questo canale. Controlla di aver refertato gli esiti e le liste dei fornitori.");
                 return;
             }
 
@@ -3715,24 +3716,10 @@
             if (addedCount > 0) {
                 const dd = autoDedupePublication(bets);
                 persistBets(bets);
-                // Cassandra (multiple) va nel Full, "<Fornitore> Singole" nel Pure: solo aggiunta, non tolgo niente dalle tue liste
-                {
-                    const __pl = getPureSelectedTipsters(), __fl = getFullSelectedTipsters();
-                    const __addP = [...addedProviders].filter(n => / singole$/i.test(n) && !__pl.includes(n));
-                    const __addF = [...addedProviders].filter(n => (n === 'Cassandra' || n === 'Freak Vip') && !__fl.includes(n));
-                    if (__addP.length) savePureSelectedTipsters([...__pl, ...__addP]);
-                    if (__addF.length) saveFullSelectedTipsters([...__fl, ...__addF]);
-                }
-                // i nomi "<Fornitore> Singole" vanno aggiunti al Pure (solo aggiunta: non tolgo niente dalle tue liste)
+                // Le liste Pure e AtmBet Signal NON vengono mai modificate da sole: le scegli solo tu a mano (29/12/2026)
                 let splitMsg = '';
                 if (splitStats.made || splitStats.noOdds || splitStats.mismatch || splitStats.lowOdd) {
-                    const pl = getPureSelectedTipsters();
-                    const miss = [...splitStats.names].filter(n => !pl.includes(n));
-                    if (miss.length) savePureSelectedTipsters([...pl, ...miss]);
-                    const fl = getFullSelectedTipsters();
-                    const missF = [...Object.keys(SPLIT_MAP), 'Apex Ai'].filter(n => addedProviders.has(n) && !fl.includes(n));
-                    if (missF.length) saveFullSelectedTipsters([...fl, ...missF]);   // la multipla DiamondVip e Apex Ai vanno nel Signal
-                    splitMsg = `\n\nSingole create per il Pure: ${splitStats.made}` +
+                    splitMsg = `\n\nSingole create: ${splitStats.made} (aggiungi i fornitori "Singole" al Pure a mano se vuoi mostrarli)` +
                         (splitStats.lowOdd ? ` · scartate sotto ${SPLIT_MIN_ODD.toFixed(2)}: ${splitStats.lowOdd}` : '') +
                         (splitStats.dup ? ` · gia presenti: ${splitStats.dup}` : '') +
                         (splitStats.noOdds ? `\n⚠️ ${splitStats.noOdds} doppia/e senza le quote delle singole (scrivi 1.50 / 1.63): singole NON create.` : '') +
