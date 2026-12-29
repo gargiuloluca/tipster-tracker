@@ -3355,13 +3355,13 @@
                 g.forEach(b => { (byPick[adPick(b.prediction)] = byPick[adPick(b.prediction)] || []).push(b); });
                 Object.values(byPick).forEach(list => {
                     if (list.length < 2) return;
-                    const rank = (b) => [sent(b) ? 1 : 0, (aud(b).p ? 1 : 0) + (aud(b).f ? 1 : 0), odd(b)];
-                    const ranked = list.slice().sort((x, y) => { const a = rank(x), c = rank(y); return (c[0] - a[0]) || (c[1] - a[1]) || (c[2] - a[2]); });
+                    const rank = (b) => [isForcedPub(b) ? 1 : 0, sent(b) ? 1 : 0, (aud(b).p ? 1 : 0) + (aud(b).f ? 1 : 0), odd(b)];
+                    const ranked = list.slice().sort((x, y) => { const a = rank(x), c = rank(y); return (c[0] - a[0]) || (c[1] - a[1]) || (c[2] - a[2]) || (c[3] - a[3]); });
                     const kept = [];
                     ranked.forEach(b => {
                         const ab = aud(b);
                         const covered = kept.some(k => { const ak = aud(k); return (!ab.p || ak.p) && (!ab.f || ak.f); });
-                        if (covered && !sent(b)) { hide(b, 'Doppione nascosto'); out.dup++; } else kept.push(b);
+                        if (covered && !sent(b) && !isForcedPub(b)) { hide(b, 'Doppione nascosto'); out.dup++; } else kept.push(b);
                     });
                 });
                 // 2) pronostici diversi sulla stessa partita: restano tutti pubblicati (solo gli opposti si gestiscono dopo, sotto)
@@ -3422,6 +3422,16 @@
         function adIsSent(b) { return b.tg_sent === true || b.tg_sent_pure === true || b.tg_sent_full === true; }
 
         // Chiavi dei gruppi per cui hai scelto "Mantieni tutte" / "Scarta tutte"
+        // SCELTA MANUALE: una giocata che metti tu in "Vetrina" a mano non viene mai nascosta dalle regole automatiche (doppioni, pronostici opposti)
+        const FORCED_PUB_KEY = 'atmbet_forced_pub_v1';
+        function getForcedPub() { try { return new Set((JSON.parse(localStorage.getItem(FORCED_PUB_KEY)) || []).map(String)); } catch (e) { return new Set(); } }
+        function setForcedPub(id, on) {
+            const f = getForcedPub();
+            if (on) f.add(String(id)); else f.delete(String(id));
+            try { localStorage.setItem(FORCED_PUB_KEY, JSON.stringify([...f].slice(-3000))); } catch (e) {}
+        }
+        function isForcedPub(b) { return b && getForcedPub().has(String(b.id)); }
+
         function conflictGroupKey(ids) { return ids.map(String).sort().join('|'); }
         function conflictRememberKey(key) {
             const c = getConfirmedConflicts();
@@ -3457,6 +3467,7 @@
                     if (confirmed.includes(key)) continue;
                     const published = members.filter(b => b.is_published !== false).length;
                     if (published === 1) continue;           // gia' deciso: ne resta uno solo pubblicato
+                    if (members.some(isForcedPub)) continue;  // hai scelto tu a mano: nessuna decisione da chiedere
                     out.push({ match: g[0].match_name, ids, key, state: published >= 2 ? 'unresolved' : 'pending' });
                 }
             });
@@ -3472,7 +3483,7 @@
             getOppositeGroups(bets).forEach(c => {
                 const members = c.ids.map(id => bets.find(x => String(x.id) === id)).filter(Boolean);
                 if (members.length < 2) return;
-                const sentOnes = members.filter(adIsSent);
+                const sentOnes = members.filter(b => adIsSent(b) || isForcedPub(b));   // inviati su Telegram o scelti da te a mano: restano
                 let keepIds;
                 if (sentOnes.length) keepIds = new Set(sentOnes.map(b => String(b.id)));      // se uno e' gia' partito, resta quello
                 else {
@@ -3484,7 +3495,7 @@
                 let touched = false;
                 members.forEach(b => {
                     const want = keepIds.has(String(b.id));
-                    if (adIsSent(b)) return;
+                    if (adIsSent(b) || isForcedPub(b)) return;
                     if ((b.is_published !== false) !== want) { b.is_published = want; res.changed++; touched = true; }
                 });
                 if (touched) { res.groups++; res.lines.push(`Opposti, tenuto il piu' probabile: ${c.match}`); }
@@ -3756,6 +3767,7 @@
             const b = bets.find(x => String(x.id) === String(id));
             if (b) {
                 b.is_published = !b.is_published;
+                setForcedPub(b.id, b.is_published === true);   // se la metti tu in Vetrina, le regole automatiche non la nascondono piu
                 persistBets(bets);
             }
         }
