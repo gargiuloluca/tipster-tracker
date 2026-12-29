@@ -1005,7 +1005,7 @@
         }
 
         // ===== RICONOSCIMENTO FORNITORI (tollera spazi, maiuscole, trattini e piccoli errori di battitura) =====
-        const BUILTIN_PROVIDERS = ['Cassandra', 'Cassandra Singole', 'Apex AtmBet', 'Apex Ai', 'NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
+        const BUILTIN_PROVIDERS = ['Cassandra', 'Apex AtmBet', 'Apex Ai', 'NerdyTips', 'Upper90', 'ZcodeAi', 'Il presidente', 'AtmBetSignal XG', 'AtmBet Safe', 'AtmBetSignal', 'Pronostici1',
             'CalcioAI', 'BetMines Valuebet', 'BetMines PreMatch', 'BetMines', 'qs-bm21', 'ZCODE', 'BetExpBot', 'FootyStats', 'FootyStats Over', 'FootyStats Corner', 'FootyStats Card', 'FootyStats Ov2.5', 'FootyStats Home', 'Infoland', 'Freak Vip', 'Freak Vip Singole',
             'Stats4bets bollamaker', 'Stats4Bets Automatibet', 'ScoreCast', '180score', 'DiamondVip', 'DiamondsBet', 'Stats4Bets ValueBet', 'Consenso Zcode', 'ScanMoney Zcode'];
         let __provRegCache = null;
@@ -1077,7 +1077,7 @@
             if (/\bvs\b[^/]*\/[^/]*\bvs\b/i.test(t)) return t.split('/').map(x => x.trim());
             return [t];
         }
-        const SPLIT_PROVIDERS = ['Apex Ai'];   // le sue doppie restano al Full, le singole vanno al Pure. Cassandra (27/12/2026): niente singole automatiche, le singole le inserisci tu come "Cassandra Singole"
+        const SPLIT_PROVIDERS = ['Apex Ai'];   // le sue doppie restano al Full, le singole vanno al Pure. Cassandra (30/12/2026): fornitore unico, singole e multiple insieme, pubblica esattamente quello che inserisci tu (nessuna divisione automatica)
         const SPLIT_MAP = { 'DiamondVip': 'DiamondsBet' };                // multipla -> fornitore dove vanno le singole
         const SPLIT_MIN_ODD = 1.36;                                       // quota minima di ogni singola
         const MIN_ODD_ACCEPT = 1.36;                                      // quota minima accettata all'inserimento
@@ -1179,6 +1179,7 @@
         function canonicalizeTipsterName(rawName) {
             if (!rawName) return 'AtmBetSignal';
             const clean = String(rawName).trim().replace(/\s+/g, ' ');
+            if (/^cassandra( singole)?$/i.test(clean)) return 'Cassandra';           // Cassandra e' un fornitore unico (singole e multiple)
             const __sg = clean.match(/^(.*\S)\s+singole$/i);                       // "Cartel Vip Singole": nome a parte, non va unito al fornitore
             if (__sg) return canonicalizeTipsterName(__sg[1]) + ' Singole';
             const lower = clean.toLowerCase().replace(/[-_.]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -3267,7 +3268,7 @@
 
         function persistBets(bets) {
             // stesso fornitore scritto in modi diversi (spazi, maiuscole): nello storico resta un solo nome
-            try { bets.forEach(b => { const raw = String(b.original_tipster || ''); const c = canonicalizeTipsterName(raw); if (c && c !== raw && provKey(c) === provKey(raw)) b.original_tipster = c; }); } catch (e) {}
+            try { bets.forEach(b => { if (/^cassandra singole$/i.test(String(b.original_tipster || '').trim())) b.original_tipster = 'Cassandra'; const raw = String(b.original_tipster || ''); const c = canonicalizeTipsterName(raw); if (c && c !== raw && provKey(c) === provKey(raw)) b.original_tipster = c; }); } catch (e) {}
             __knownProv = null;
             localStorage.setItem(PRIMARY_KEY, JSON.stringify(bets));
             localStorage.setItem(ATMBET_KEY, JSON.stringify(bets));
