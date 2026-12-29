@@ -1432,7 +1432,7 @@
                 if (!cont) return;
                 const sel = getGoldSilverList(type);
                 const cEl = document.getElementById(type + '-selected-count');
-                if (cEl) cEl.innerText = `${sel.length} attivi`;
+                if (cEl) cEl.innerText = `${sel.filter(t => existingTipsters.includes(t)).length} attivi`;   // solo fornitori che esistono ancora nell'elenco (niente nomi vecchi rimasti salvati)
                 cont.innerHTML = '';
                 existingTipsters.forEach(t => {
                     const on = sel.includes(t);
