@@ -2518,6 +2518,9 @@
                 const bDate = getBettingDay(b.event_date);
                 if (!isResolved || bDate !== todayStr) return false;
 
+                // conta solo cio' che e' stato davvero inviato in QUEL canale
+                if (channelType === 'pure' ? b.tg_sent_pure !== true : b.tg_sent_full !== true) return false;
+
                 const normTipster = canonicalizeTipsterName(b.original_tipster);
                 if (channelType === 'pure') {
                     return getPureSelectedTipsters().includes(normTipster);
@@ -2527,7 +2530,7 @@
             }), false);   // il resoconto agli utenti non ha doppioni
 
             if (resolvedBets.length === 0) {
-                alert("Nessuna giocata refertata trovata per ieri (" + todayStr.split('-').reverse().join('/') + ") per questo canale. Controlla di aver refertato gli esiti e le liste dei fornitori.");
+                alert("Nessuna giocata INVIATA e refertata trovata per ieri (" + todayStr.split('-').reverse().join('/') + ") per questo canale. Il resoconto conta solo le giocate inviate su quel canale: controlla di aver refertato gli esiti e che le giocate siano state inviate da qui.");
                 return;
             }
 
