@@ -2613,6 +2613,10 @@
             try {
                 const res = await sendTelegramMessage(token, chatId, msg);
                 if (res.ok) {
+                    // segna come inviata nel canale giusto: serve al resoconto e a evitare doppi invii
+                    b.tg_sent = true;
+                    if (isPure) b.tg_sent_pure = true; else b.tg_sent_full = true;
+                    persistBets(bets);
                     alert(`Pronostico inviato con successo al canale ${channelLabel}!`);
                 } else {
                     alert(`Errore Telegram: ${res.description}`);
