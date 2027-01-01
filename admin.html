@@ -2263,13 +2263,23 @@
         // index = numero nell'elenco (messaggio con piu' segnali); index null = segnale singolo inviato da solo
         // quota minima: sotto questa soglia il valore e' troppo basso (margine 3% sulle singole, 5% sulle multiple)
         function minOddsOf(odd, multi) { const o = parseFloat(odd); if (!(o > 1)) return null; return Math.max(1.01, Math.floor(o * (multi ? 0.95 : 0.97) * 100) / 100).toFixed(2); }
+        // orario di inizio (ora italiana) da mostrare nel messaggio; se non e' di oggi aggiunge la data
+        function tgKickoffText(b) {
+            const m = String(b.event_date || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/);
+            if (!m) return '';
+            const now = new Date();
+            const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const day = `${m[1]}-${m[2]}-${m[3]}`;
+            return day === today ? m[4] : `${m[3]}/${m[2]} ${m[4]}`;
+        }
+
         function buildSignalBlock(b, signature, index) {
             const odd = parseFloat(b.odds).toFixed(2);
             const stake = (Number(b.stake) || 1).toFixed(1);
             const legs = splitMultiLegs(b);
             if (!legs) {
                 const head = index != null ? `${index}. ${tgEsc(b.match_name)}` : `⚽ ${tgEsc(b.match_name)}`;
-                return `<b>${head}</b>\n🏆 ${tgEsc(b.league)} | 🤖 <code>${signature}</code>\n🎯 Pronostico: <b>${tgEsc(b.prediction)}</b> @ <b>${odd}</b>\n${minOddsOf(b.odds, false) ? `🔻 Quota minima: <b>${minOddsOf(b.odds, false)}</b>\n` : ''}📊 Stake: <b>${stake}u</b>\n\n`;
+                return `<b>${head}</b>\n🏆 ${tgEsc(b.league)} | 🤖 <code>${signature}</code>\n${tgKickoffText(b) ? `🕒 Inizio: <b>${tgKickoffText(b)}</b>\n` : ''}🎯 Pronostico: <b>${tgEsc(b.prediction)}</b> @ <b>${odd}</b>\n${minOddsOf(b.odds, false) ? `🔻 Quota minima: <b>${minOddsOf(b.odds, false)}</b>\n` : ''}📊 Stake: <b>${stake}u</b>\n\n`;
             }
             const nums = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
             let t = `<b>${index != null ? index + '. ' : ''}🎰 MULTIPLA · ${legs.length} selezioni</b>\n\n`;
@@ -2286,6 +2296,8 @@
         function groupSignalsForTelegram(list, signature) {
             const groups = [];
             let cur = null;
+            // prima le partite che iniziano prima, cosi chi legge puo giocarle subito
+            list = list.slice().sort((x, y) => String(x.event_date || '').replace('T', ' ').localeCompare(String(y.event_date || '').replace('T', ' ')));
             list.forEach((b, i) => {
                 const blk = buildSignalBlock(b, signature, i + 1);
                 if (!cur || cur.bets.length >= 10 || cur.text.length + blk.length > 3300) {
@@ -2996,7 +3008,7 @@
             const canon = canonicalizeTipsterName(b.original_tipster || b.tipster || b.source);
             const pureList = getPureSelectedTipsters().map(t => canonicalizeTipsterName(t));
             const isXG = canon.toLowerCase().includes('xg');
-            const isPure = !isXG && (pureList.includes(canon) || canon === 'AtmBet Safe' || canon === 'AtmBetSignal');
+            const isPure = !isXG && pureList.includes(canon);   // decide SOLO la lista Pure spuntata nel pannello
             const fullList = getFullSelectedTipsters().map(t => canonicalizeTipsterName(t));
             const isFull = fullList.includes(canon);
             let st = String(b.status || 'pending').toLowerCase().trim();
