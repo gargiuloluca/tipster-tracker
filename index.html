@@ -1341,9 +1341,29 @@
             return `${year}-${month}-${day}`;
         }
 
+        // GIORNATA DI SCOMMESSA: come su Telegram, inizia alle 09:00. Le partite prima delle 09:00 contano per il giorno prima.
+        const BETTING_DAY_START_HOUR = 9;
+        function getBettingDayStr(raw) {
+            const d = extractStandardDate(raw);
+            const m = String(raw || '').match(/(\d{1,2}):(\d{2})/);
+            if (d && m && parseInt(m[1], 10) < BETTING_DAY_START_HOUR) {
+                const x = new Date(d + 'T12:00:00');
+                x.setDate(x.getDate() - 1);
+                return getLocalDateString(x);
+            }
+            return d;
+        }
+        function getBettingTodayDate() { return new Date(Date.now() - BETTING_DAY_START_HOUR * 3600 * 1000); }
+        // ordine dal piu recente al meno recente (data + ora)
+        function __betSortKey(b) {
+            const d = extractStandardDate(b.event_date) || '';
+            const m = String(b.event_date || '').match(/(\d{1,2}):(\d{2})/);
+            return d + ' ' + (m ? m[1].padStart(2, '0') + ':' + m[2] : '00:00');
+        }
+
         function setupDynamicDatePresets() {
-            const today = new Date();
-            const yesterday = new Date();
+            const today = getBettingTodayDate();
+            const yesterday = new Date(today);
             yesterday.setDate(today.getDate() - 1);
 
             const btnToday = document.getElementById('btn-preset-today');
@@ -1530,9 +1550,9 @@
             document.querySelectorAll('.sim-btn').forEach(b => b.classList.remove('sim-pill-active'));
             if (btnElement) btnElement.classList.add('sim-pill-active');
 
-            const today = new Date();
+            const today = getBettingTodayDate();
             const todayStr = getLocalDateString(today);
-            const yesterday = new Date();
+            const yesterday = new Date(today);
             yesterday.setDate(today.getDate() - 1);
             const yesterdayStr = getLocalDateString(yesterday);
 
@@ -1543,7 +1563,7 @@
                 if (dateInput) dateInput.value = yesterdayStr;
                 currentCustomDate = yesterdayStr;
             } else if (type === '7days') {
-                const d7 = new Date();
+                const d7 = new Date(today);
                 d7.setDate(today.getDate() - 7);
                 const d7Str = getLocalDateString(d7);
                 if (dateInput) dateInput.value = d7Str;
@@ -1557,12 +1577,12 @@
         }
 
         function calculateSimulationPerformance() {
-            const today = new Date();
+            const today = getBettingTodayDate();   // giornata di scommessa (09:00), uguale a Telegram
             const todayStr = getLocalDateString(today);
-            const yesterday = new Date();
+            const yesterday = new Date(today);
             yesterday.setDate(today.getDate() - 1);
             const yesterdayStr = getLocalDateString(yesterday);
-            const d7 = new Date();
+            const d7 = new Date(today);
             d7.setDate(today.getDate() - 7);
             const d7Str = getLocalDateString(d7);
 
@@ -1575,7 +1595,7 @@
 
                 if (isUserPure && b.is_pure !== true) return false;
 
-                const bDate = extractStandardDate(b.event_date);
+                const bDate = getBettingDayStr(b.event_date);
 
                 if (currentSimMode === 'today') return bDate === todayStr;
                 if (currentSimMode === 'yesterday') return bDate === yesterdayStr;
@@ -2861,8 +2881,8 @@
         }
 
         function setupDynamicDatePresets() {
-            const today = new Date();
-            const yesterday = new Date();
+            const today = getBettingTodayDate();
+            const yesterday = new Date(today);
             yesterday.setDate(today.getDate() - 1);
 
             const btnToday = document.getElementById('btn-preset-today');
@@ -3013,9 +3033,9 @@
             document.querySelectorAll('.sim-btn').forEach(b => b.classList.remove('sim-pill-active'));
             if (btnElement) btnElement.classList.add('sim-pill-active');
 
-            const today = new Date();
+            const today = getBettingTodayDate();
             const todayStr = getLocalDateString(today);
-            const yesterday = new Date();
+            const yesterday = new Date(today);
             yesterday.setDate(today.getDate() - 1);
             const yesterdayStr = getLocalDateString(yesterday);
 
@@ -3026,7 +3046,7 @@
                 if (dateInput) dateInput.value = yesterdayStr;
                 currentCustomDate = yesterdayStr;
             } else if (type === '7days') {
-                const d7 = new Date();
+                const d7 = new Date(today);
                 d7.setDate(today.getDate() - 7);
                 const d7Str = getLocalDateString(d7);
                 if (dateInput) dateInput.value = d7Str;
@@ -3040,12 +3060,12 @@
         }
 
         function calculateSimulationPerformance() {
-            const today = new Date();
+            const today = getBettingTodayDate();   // giornata di scommessa (09:00), uguale a Telegram
             const todayStr = getLocalDateString(today);
-            const yesterday = new Date();
+            const yesterday = new Date(today);
             yesterday.setDate(today.getDate() - 1);
             const yesterdayStr = getLocalDateString(yesterday);
-            const d7 = new Date();
+            const d7 = new Date(today);
             d7.setDate(today.getDate() - 7);
             const d7Str = getLocalDateString(d7);
 
@@ -3060,7 +3080,7 @@
                 if (isUserPure && b.is_pure !== true) return false;
                 if (!isUserPure && __flagFull && b.is_full !== true) return false;
 
-                const bDate = extractStandardDate(b.event_date);
+                const bDate = getBettingDayStr(b.event_date);
 
                 if (currentSimMode === 'today') return bDate === todayStr;
                 if (currentSimMode === 'yesterday') return bDate === yesterdayStr;
@@ -3543,6 +3563,7 @@
                 completed = __sigOnly(completed);
             }
             completed = completed.map(__maskBetForUser);
+            completed.sort((a, b) => __betSortKey(b).localeCompare(__betSortKey(a)));   // piu recenti in alto
 
             if (currentPublicHistFilter === 'won') completed = completed.filter(b => b.status === 'won');
             if (currentPublicHistFilter === 'lost') completed = completed.filter(b => b.status === 'lost');
